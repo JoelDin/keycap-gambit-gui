@@ -1,0 +1,84 @@
+"""Scene base classes (the contract of DESIGN.md §5).
+
+    class MyScene(Scene):
+        palette = "school"          # background inks, a name from config.SCENE_PALETTES
+        music = "menu"              # synth track; None keeps the current one; "" fades it out
+        key_sounds = True           # real switch sounds on key-down while this is on top
+
+        def on_text(self, ch): ...                  # typed character (TEXTINPUT: accents, ñ, IME)
+        def on_key(self, key, mods): ...            # "ESC" "ENTER" "BACKSPACE" "TAB" "BTAB" "UP" "DOWN"
+                                                    # "LEFT" "RIGHT" "PGUP" "PGDN" "HOME" "END" "DELETE"
+                                                    # "CTRL_W" "CTRL_<LETTER>" "F1".."F12"; mods.ctrl/.shift/.alt
+        def on_key_event(self, kind, code): ...     # physical key "down"/"up", code like "KeyA", "Space"
+        def on_mouse(self, kind, pos, button): ...  # "move" | "down" | "up" | "wheel" (button = wheel dy)
+        def update(self, dt): ...
+        def draw(self, surf): ...                   # 1280x720 transparent canvas
+
+``self.app`` is the App, ``self.age`` the seconds since the scene became active.
+Run scenes may define ``save_point()``: the App calls it when the window closes mid-run.
+"""
+
+from __future__ import annotations
+
+import pygame
+
+from .. import config as C
+from ..ui import draw as D
+
+
+class Scene:
+    palette: str | None = "menu"
+    music: str | None = "menu"
+    music_scale: float = 1.0
+    key_sounds: bool = False
+    is_overlay = False
+
+    def __init__(self, app):
+        self.app = app
+        self.age = 0.0
+
+    # lifecycle ------------------------------------------------------
+    def enter(self) -> None:
+        """Became active (after the transition swapped it in, or pushed)."""
+
+    def leave(self) -> None:
+        """Was replaced or popped."""
+
+    def resumed(self) -> None:
+        """Became the top again after the overlay above it was popped."""
+
+    # input ----------------------------------------------------------
+    def on_text(self, ch: str) -> None:
+        pass
+
+    def on_key(self, key: str, mods) -> None:
+        pass
+
+    def on_key_event(self, kind: str, code: str) -> None:
+        pass
+
+    def on_mouse(self, kind: str, pos: tuple, button: int) -> None:
+        pass
+
+    # frame ----------------------------------------------------------
+    def update(self, dt: float) -> None:
+        pass
+
+    def draw(self, surf: pygame.Surface) -> None:
+        pass
+
+
+class Overlay(Scene):
+    """A scene pushed on top of another (pause, options...). Keeps the palette and music."""
+
+    palette = None
+    music = None
+    is_overlay = True
+    dim = 165            # alpha of the ink veil over the scene below
+
+    def draw_backdrop(self, surf: pygame.Surface, alpha: int | None = None) -> None:
+        """Darken what is below (call first in ``draw``). Fades in with ``age``."""
+        a = self.dim if alpha is None else alpha
+        a = int(a * min(1.0, self.age / 0.15))
+        if a > 0:
+            D.veil(surf, C.INK, a)

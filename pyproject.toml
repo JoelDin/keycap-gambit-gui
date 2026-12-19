@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keycap-gambit-gui"
+version = "0.1.0"
+description = "Keycap Gambit with a window: a typing roguelike with shaders, a typing school and a keyboard workshop"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "JoelDin"}]
+requires-python = ">=3.9"
+dependencies = [
+    "keycap-gambit @ git+https://github.com/JoelDin/keycap-gambit@v2.6.0",
+    "pygame-ce>=2.4",
+    "moderngl>=5.8",
+    "numpy>=1.21",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Games/Entertainment",
+    "Topic :: Education",
+]
+
+[project.urls]
+Homepage = "https://github.com/JoelDin/keycap-gambit-gui"
+"Terminal edition" = "https://github.com/JoelDin/keycap-gambit"
+
+[project.scripts]
+keycap-gambit-gui = "keycap_gambit_gui.__main__:main"
+
+[project.gui-scripts]
+keycap-gambit-window = "keycap_gambit_gui.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["keycap_gambit_gui*"]
+
+[tool.setuptools.package-data]
+keycap_gambit_gui = ["assets/**/*"]
