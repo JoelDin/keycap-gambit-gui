@@ -41,7 +41,10 @@ jobs:
           KG_GUI_STRICT: "1"
         run: |
           bin="${{ steps.build.outputs.binary }}"
-          if [ -d "$bin" ]; then bin="$bin/Contents/MacOS/KeycapGambit"; fi
+          case "$bin" in
+            *.app) bin="$bin/Contents/MacOS/KeycapGambit" ;;
+            *) if [ -d "$bin" ]; then bin="$bin/KeycapGambit.exe"; fi ;;
+          esac
           export HOME="$RUNNER_TEMP/home" XDG_DATA_HOME="$RUNNER_TEMP/home/data" APPDATA="$RUNNER_TEMP/home/appdata"
           mkdir -p "$HOME"
           # every scene family, software renderer (CI machines have no real GPU)

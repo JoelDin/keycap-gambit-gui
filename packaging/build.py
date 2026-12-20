@@ -2,8 +2,9 @@
 
     python packaging/build.py            ->  packaging/dist/KeycapGambit-<os>-<arch>.<ext>
 
-Windows: one KeycapGambit.exe. macOS: KeycapGambit.app in a zip. Linux: one KeycapGambit binary in a
-.tar.gz (keeps the executable bit). Needs: pip install . pyinstaller pillow
+Windows: a KeycapGambit folder (KeycapGambit.exe + _internal) in a zip. macOS: KeycapGambit.app in a
+zip. Linux: one KeycapGambit binary in a .tar.gz (keeps the executable bit).
+Needs: pip install . pyinstaller pillow
 """
 
 from __future__ import annotations
@@ -53,13 +54,50 @@ def pyinstaller(osname: str) -> str:
     ]
     if osname == "macos":
         args += ["--osx-bundle-identifier", "io.github.joeldin.keycapgambit"]
+    elif osname == "windows":
+        # A folder (KeycapGambit.exe + _internal), never --onefile: a one-file exe unpacks itself to
+        # %TEMP% on every start, the classic dropper pattern antiviruses flag. No UPX either, and a
+        # real version resource (name, company, description) instead of an anonymous binary.
+        args += ["--noupx", "--version-file", _version_file(version())]
+        if os.environ.get("KG_ONEFILE") == "1":         # only to compare antivirus verdicts
+            args += ["--onefile"]
     else:
         args += ["--onefile"]
     subprocess.run(args, check=True, cwd=ROOT)
     out = os.path.join(BUILD, "out")
     if osname == "macos":
         return os.path.join(out, NAME + ".app")
-    return os.path.join(out, NAME + (".exe" if osname == "windows" else ""))
+    if osname == "windows":
+        one = os.path.join(out, NAME + ".exe")
+        return one if os.path.isfile(one) else os.path.join(out, NAME)
+    return os.path.join(out, NAME)
+
+
+def _version_file(ver: str) -> str:
+    nums = [int(x) for x in ver.split(".")[:3] if x.isdigit()] + [0, 0, 0]
+    tup = tuple(nums[:3]) + (0,)
+    text = f"""VSVersionInfo(
+  ffi=FixedFileInfo(filevers={tup}, prodvers={tup}, mask=0x3f, flags=0x0, OS=0x40004,
+                    fileType=0x1, subtype=0x0, date=(0, 0)),
+  kids=[
+    StringFileInfo([StringTable('040904B0', [
+      StringStruct('CompanyName', 'JoelDin'),
+      StringStruct('FileDescription', 'Keycap Gambit - a typing roguelike'),
+      StringStruct('FileVersion', '{ver}'),
+      StringStruct('InternalName', 'KeycapGambit'),
+      StringStruct('LegalCopyright', 'MIT License - github.com/JoelDin/keycap-gambit-gui'),
+      StringStruct('OriginalFilename', 'KeycapGambit.exe'),
+      StringStruct('ProductName', 'Keycap Gambit'),
+      StringStruct('ProductVersion', '{ver}')])]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+"""
+    os.makedirs(BUILD, exist_ok=True)
+    path = os.path.join(BUILD, "version.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
 
 
 def pack(built: str, osname: str, arch: str, ver: str) -> str:
@@ -68,7 +106,13 @@ def pack(built: str, osname: str, arch: str, ver: str) -> str:
     if osname == "windows":
         dest = os.path.join(DIST, stem + ".zip")
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
-            z.write(built, NAME + ".exe")
+            if os.path.isfile(built):
+                z.write(built, NAME + ".exe")
+            else:                                    # the folder: KeycapGambit/KeycapGambit.exe + _internal
+                for base, _dirs, files in os.walk(built):
+                    for fn in files:
+                        full = os.path.join(base, fn)
+                        z.write(full, os.path.join(NAME, os.path.relpath(full, built)))
     elif osname == "macos":
         dest = os.path.join(DIST, stem + ".zip")
         if os.path.exists(dest):
