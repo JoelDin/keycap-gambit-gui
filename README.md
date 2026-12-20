@@ -1,6 +1,204 @@
-# Keycap Gambit — GUI edition
+<div align="center">
 
-The typing roguelike [Keycap Gambit](https://github.com/JoelDin/keycap-gambit), now in a window:
-shaders, animations, a drawn mechanical keyboard and real switch sounds.
+# ♞ Keycap Gambit — with a window
 
-Work in progress.
+**A typing roguelike where your keyboard is the deck.**
+Type hands against the clock, stack chips × mult, wire switches into your keys, buy silly gadgets and
+beat eight bosses. Then go learn to type properly in the school, or just type for fun.
+
+[![tests](https://github.com/JoelDin/keycap-gambit-gui/actions/workflows/tests.yml/badge.svg)](https://github.com/JoelDin/keycap-gambit-gui/actions/workflows/tests.yml)
+![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20·%20macOS%20·%20Linux-e8b04b?labelColor=130f1c)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3d7bff?labelColor=130f1c)
+![MIT](https://img.shields.io/badge/license-MIT-7cf2b0?labelColor=130f1c)
+
+[Español](README.es.md) · [Terminal edition](https://github.com/JoelDin/keycap-gambit)
+
+<a href="docs/trailer.mp4"><img src="docs/trailer.webp" alt="Trailer: the menu, a hand typed at full speed, the score adding up, a boss, the shop, the typing course, a personal best and the keyboard workshop" width="800"></a>
+
+<sub><a href="docs/trailer.mp4">▶ Watch the trailer in full quality (MP4, 33 s)</a></sub>
+
+</div>
+
+**Try it in one line** (Python 3.9+):
+
+```bash
+pipx install git+https://github.com/JoelDin/keycap-gambit-gui && keycap-gambit-gui
+```
+
+| ♠ Play | ✎ Learn | ≋ Type freely | ⌨ My keyboard |
+|---|---|---|---|
+| A roguelike: blinds, bosses, a shop, chips × mult | 22 lessons, finger by finger, with stars | Endless texts and timed tests, with records | Build it, pick from 49 real switch sounds |
+
+## What is this?
+
+Keycap Gambit started as a terminal game. This is the same game in a proper window: a riso-printed
+backroom casino for keyboard nerds, with ink-marbling shaders, springy animations, a drawn
+mechanical keyboard that lights up as you type, and real recorded switch sounds.
+
+It is **the same game, not a remake**: it runs on the terminal edition's rules, and both share one
+save file. Start a run in the terminal, continue it in the window, right in the middle of the hand
+you were typing.
+
+<table>
+<tr>
+<td><img src="docs/menu.jpg" alt="Home menu"></td>
+<td><img src="docs/typing.jpg" alt="Typing a hand"></td>
+</tr>
+<tr>
+<td align="center"><b>Home</b>: four things to do, each showing where you are</td>
+<td align="center"><b>A hand</b>: your keyboard, your switches, the next key lit up</td>
+</tr>
+</table>
+
+## ♠ Play: the roguelike
+
+Each round is a **blind** with a score to beat. You get a few **hands**: every hand is a line of
+words you type as fast and as clean as you can.
+
+- Your speed and accuracy decide the **hand type** (Stumble, Streak, Sprinter, Flawless… Divine
+  Typist), which gives base **chips × mult**.
+- **Switches** installed on letters add chips, mult or money every time you type that letter.
+  Glass ones can break.
+- **Gadgets** (a rubber duck, a coffee mug, an energy drink…) bend the rules.
+- Beat the blind, cash out, spend it in the **shop**, and face a **boss** at the end of every ante:
+  no backspace, mirrored text, fog, shouting in capitals, a clock…
+- Clear ante 8 to win, then keep going in endless mode if you dare.
+
+Press **Esc → Save & go to menu** at any moment: *Continue run* puts you back on the same letter.
+
+<div align="center">
+<img src="docs/scoring.gif" alt="A hand being scored: the receipt prints, chips and mult count up and the total slams into the score" width="720">
+</div>
+
+<table>
+<tr>
+<td><img src="docs/boss.jpg" alt="Boss blind"></td>
+<td><img src="docs/shop.jpg" alt="The shop"></td>
+</tr>
+<tr>
+<td><img src="docs/scoring.jpg" alt="The score receipt"></td>
+<td><img src="docs/victory.jpg" alt="Victory"></td>
+</tr>
+</table>
+
+## ✎ Learn to type
+
+A course of 22 lessons laid out like a board game: home row, top row, bottom row, then words and
+real texts. Each lesson shows which finger to use on a colour-coded keyboard, and gives you up to
+three stars.
+
+## ≋ Type freely
+
+Endless texts, timed tests or word-count tests, in Spanish, English, Portuguese, French, German,
+Italian or Galician. Results show wpm, accuracy, raw speed, consistency and a little graph, and a
+new personal best gets a proper fanfare.
+
+<table>
+<tr>
+<td><img src="docs/learn.jpg" alt="The typing course"></td>
+<td><img src="docs/free_result.jpg" alt="Test results with a personal best"></td>
+</tr>
+</table>
+
+## ⌨ My keyboard
+
+One place for your keyboard:
+
+- **Look**: pick a famous keyboard or build your own (60 % to full size, colour themes, pixel art,
+  key legends for your layout).
+- **Sound**: 49 real switch recordings (linear, tactile, clicky, topre, buckling spring, typewriter…).
+  Press Enter on *Switches* to browse the full list: every switch plays as you scroll, Enter keeps
+  it, Esc puts the old one back.
+- **In runs**: play with your keyboard and its sound, or the classic board.
+
+Type anywhere on these screens to hear the switch and watch the key go down.
+
+<div align="center">
+<img src="docs/workshop.gif" alt="My keyboard: changing models, colours and switches, then typing" width="720">
+</div>
+
+<table>
+<tr>
+<td><img src="docs/workshop.jpg" alt="My keyboard"></td>
+<td><img src="docs/switches.jpg" alt="The full switch list"></td>
+</tr>
+</table>
+
+## Install
+
+You need **Python 3.9 or newer**. With [pipx](https://pipx.pypa.io):
+
+```bash
+pipx install git+https://github.com/JoelDin/keycap-gambit-gui
+keycap-gambit-gui
+```
+
+Or with pip in a virtual environment:
+
+```bash
+python -m pip install git+https://github.com/JoelDin/keycap-gambit-gui
+keycap-gambit-gui
+```
+
+Update later with `pipx upgrade keycap-gambit-gui`.
+
+It works on **Windows, macOS and Linux**. It uses OpenGL 3.3 for the shaders. On machines without
+a usable GPU (virtual machines, remote desktops, very old laptops) it notices on its own and switches
+to a software renderer that looks almost the same. You can force that with `--soft`.
+
+### Options
+
+| Flag | What it does |
+|---|---|
+| `--lang es\|en\|pt\|fr\|gl` | interface language (it asks on first launch) |
+| `--fullscreen` / `--windowed` | start in fullscreen or in a window (F11 or Alt+Enter toggles) |
+| `--soft` | software renderer, no OpenGL |
+| `--mute` | start without sound |
+| `--seed N` | fixed random seed for the run |
+
+Everything else (volumes, effects quality, the CRT filter, screen shake) is in **Options**.
+
+### Controls
+
+| Key | |
+|---|---|
+| type | type the words (accents and ñ included) |
+| Space | next word |
+| Backspace / Ctrl+W | delete a letter / a word |
+| Tab | discard the hand (before you start typing) |
+| Esc | pause / back |
+| arrows, Enter, mouse | menus |
+
+## Saving
+
+The game saves itself all the time, in the same file as the terminal edition:
+
+| System | Save file |
+|---|---|
+| Linux / macOS | `~/.local/share/keycap-gambit/save.json` |
+| Windows | `%APPDATA%\keycap-gambit\save.json` |
+
+If the game ever crashes, it saves your run first and writes what happened to `gui-crash.log` in
+the same folder.
+
+## Credits
+
+- Game, code and design: [JoelDin](https://github.com/JoelDin). MIT licence.
+- Switch recordings: see the terminal edition's
+  [sound credits](https://github.com/JoelDin/keycap-gambit/blob/main/keycap_gambit/sounds/CREDITS.md).
+- Fonts (SIL Open Font License): [Bungee](https://github.com/djrrb/Bungee) by David Jonathan Ross,
+  [Jersey 10](https://fonts.google.com/specimen/Jersey+10) by Sarah Cadigan-Fried,
+  [JetBrains Mono](https://www.jetbrains.com/lp/mono/) by JetBrains.
+- Built with [pygame-ce](https://pyga.me) and [ModernGL](https://github.com/moderngl/moderngl).
+
+Made for fun, and for people who like keyboards a bit too much.
+
+## Development
+
+```bash
+python -m pip install -e .
+python -m unittest discover -s tests -t .   # headless, SDL_VIDEODRIVER=dummy
+python tools/smoke.py                       # every scene, both renderers
+python -m keycap_gambit_gui.shots --list    # screenshot any scene headless
+python tools/trailer.py clips && python tools/trailer_edit.py clips docs   # rebuild the trailer
+```
