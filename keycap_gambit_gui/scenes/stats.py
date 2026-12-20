@@ -104,14 +104,19 @@ class StatsScene(Scene):
             x += 7
 
     def _table(self, surf, page) -> None:
-        st = self.app.save["stats"]
+        raw = self.app.save["stats"]
+        raw = raw if isinstance(raw, dict) else {}
+        st = {k: S.num(raw.get(k)) for k in ("runs", "wins", "best_ante", "best_wpm", "best_hand", "hands", "words")}
+        for k in ("runs", "wins", "best_ante", "best_hand", "hands", "words"):
+            st[k] = int(st[k])
+        unlocked = self.app.save["unlocked"] if isinstance(self.app.save["unlocked"], list) else []
         self._head(surf, page, tg("sc.st.table"))
         rows = [(t("stats.runs"), st["runs"]), (t("stats.wins"), st["wins"]),
                 (t("stats.best_ante"), st["best_ante"]),
                 (t("stats.best_wpm"), f"{st['best_wpm']:.0f} {t('play.wpm')}"),
                 (t("stats.best_hand"), S.fmt_int(st["best_hand"])), (t("stats.hands"), st["hands"]),
                 (t("stats.words"), S.fmt_int(st["words"])),
-                (t("stats.unlocked"), f"{len(self.app.save['unlocked'])}/{len(KC.KEYBOARDS)}")]
+                (t("stats.unlocked"), f"{len(unlocked)}/{len(KC.KEYBOARDS)}")]
         y = page.y + 82
         for n, (label, val) in enumerate(rows):
             self._ledger_row(surf, page, y + 34 * n, label, val, n, strong=n in (2, 3))
@@ -135,28 +140,27 @@ class StatsScene(Scene):
         self._ledger_row(surf, page, y, tg("sc.st.lessons"), f"{done}/{n_les}", 0)
         self._ledger_row(surf, page, y + 34, tg("sc.st.stars"), f"{stars}/{3 * n_les} ★", 1)
         # one slot per lesson
-        recs = save["lessons"]
         x0 = page.x + 50
         sy = y + 52
         cell = (page.w - 66) / n_les
         for i, les in enumerate(TR.LESSONS):
-            s = recs.get(les.id, {}).get("stars", 0)
+            s = S.lesson_rec(save, les.id).get("stars", 0)
             r = pygame.Rect(int(x0 + i * cell), sy, int(cell) - 3, 22)
             face = C.mix(C.shade(PAPER, 0.85), C.BRASS, s / 3) if s else C.shade(PAPER, 0.88)
             D.rrect(surf, face, r, 3)
             D.rrect(surf, C.INK, r, 3, 1)
         # best per mode
-        hist = save["history"]
+        hist = S.history(save)
         y2 = sy + 58
         self._ledger_row(surf, page, y2, tg("sc.st.tests"), len(hist), 2)
-        pbs = sorted(save["pbs"].items(), key=lambda kv: -kv[1].get("wpm", 0))[:3]
+        pbs = sorted(S.pbs(save).items(), key=lambda kv: -kv[1]["wpm"])[:3]
         fonts.draw(surf, tg("sc.st.pbs"), (page.x + 44, y2 + 30), 20, C.SMOKE, "ui", "bottomleft")
         for n, (key, pb) in enumerate(pbs):
             self._ledger_row(surf, page, y2 + 64 + 34 * n, self._describe_key(key), f"{pb['wpm']:.0f} {t('rs.wpm')}",
                              3 + n, strong=n == 0)
         # trend of recent tests
         g = pygame.Rect(page.x + 44, page.bottom - 118, page.w - 60, 96)
-        recent = [r.get("wpm", 0) for r in hist][-20:]
+        recent = [float(r["wpm"]) for r in hist][-20:]
         fonts.draw(surf, t("ts.recent"), (g.x, g.y - 4), 20, C.SMOKE, "ui", "bottomleft")
         if len(recent) < 2:
             fonts.draw(surf, tg("sc.st.empty"), g.center, 24, C.SMOKE, "ui", "center")
@@ -179,9 +183,9 @@ class StatsScene(Scene):
 
     @staticmethod
     def _describe_key(key: str) -> str:
-        parts = key.split(":")
+        parts = str(key).split(":")
         if parts[0] == "text":
-            return S.describe({"kind": "text", "lang": parts[1]})
+            return S.safe_describe({"kind": "text", "lang": parts[1] if len(parts) > 1 else ""})
         try:
             return S.describe({"kind": "test", "mode": parts[0], "amount": int(parts[1]), "lang": parts[2],
                                "punct": parts[3] == "1"})

@@ -91,7 +91,7 @@ class LessonScene(Scene):
     # ------------------------------------------------------------ helpers
     @property
     def now(self) -> float:
-        return self.app.time
+        return S.clock(self.app)
 
     def show_kb(self) -> bool:
         return prefs(self.app).get("show_kb", True)
@@ -122,7 +122,9 @@ class LessonScene(Scene):
         self.result = TR.combine(self.drills, self.lesson)
         self.state = "result"
         self.state_t = self.age
-        rec = app.save["lessons"].get(self.lesson.id, {})
+        rec = S.lesson_rec(app.save, self.lesson.id)
+        if not isinstance(app.save["lessons"], dict):
+            app.save["lessons"] = {}
         acc = round(self.result.accuracy * 100, 1)
         if self.result.stars:
             self.new_record = self.result.wpm > rec.get("wpm", 0)
@@ -418,7 +420,7 @@ class LessonScene(Scene):
         # exercise pips + live numbers, top right
         n = len(self.texts)
         shown = self.ex if self.state == "between" else self.ex + 1
-        fonts.draw(surf, t("le.ex", i=min(shown, n), n=n), (C.W - 54, 18), 22, C.SMOKE, "ui", "topright")
+        fonts.draw(surf, t("le.ex", i=min(shown, n), n=n), (C.W - 54, 18), 22, C.CREAM, "ui", "topright", alpha=210)
         x = C.W - 54 - n * 40 + 4
         for i in range(n):
             k = self.pips[i].value
@@ -666,8 +668,6 @@ class LessonScene(Scene):
                       color=C.INK, shadow=4)
         if self.buttons is not None:
             self.buttons.draw(surf)
-        hint = t("le.res_next") if ok and self.index + 1 < len(TR.LESSONS) else t("le.res_retry")
-        S.hint_row(surf, hint)
 
 
 # ------------------------------------------------------------------ debug / tests

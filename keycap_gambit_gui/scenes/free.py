@@ -86,9 +86,12 @@ class FreeSetupScene(Scene):
         return setup_config(self.app)
 
     def _row_y(self, i: int) -> int:
+        """Rows spread down the page so the Start key sits near the bottom whatever the mode."""
         if i == 0:
             return 212
-        return 312 + (i - 1) * 62
+        n = len(getattr(self, "rows", ())) or 6
+        step = min(84, (604 - 316) // max(1, n - 2))
+        return 316 + (i - 1) * step
 
     def change_kind(self, d: int | None = None, to: str | None = None) -> None:
         app, p = self.app, prefs(self.app)
@@ -318,10 +321,10 @@ class FreeSetupScene(Scene):
 
     def _draw_side(self, surf, cfg) -> None:
         k = self.flip.value
-        side = pygame.Rect(744, 150, 492, 470)
+        side = pygame.Rect(744, 150, 492, 540)
         if k < 0.999:
             side = side.inflate(int(side.w * (k - 1)), int(side.h * (k - 1)))
-        pb = self.app.save["pbs"].get(S.pb_key(cfg))
+        pb = S.pbs(self.app.save).get(S.pb_key(cfg))
         if cfg["kind"] == "text":
             # preview of the text you'll get, on a strip of paper
             key = (self.seed, cfg["lang"], cfg["caps"], cfg["punct"], cfg["accents"])
@@ -330,31 +333,37 @@ class FreeSetupScene(Scene):
                                        punct=cfg["punct"], accents=cfg["accents"])
                 self.preview = " ".join(stream.take(40))
                 self.preview_key = key
-            paper = pygame.Rect(side.x, side.y, side.w, 270)
+            paper = pygame.Rect(side.x, side.y, side.w, 248)
             D.panel(surf, paper, fill=C.CREAM, shadow=7, radius=6, header=t("tx.preview").upper(),
                     header_fill=C.shade(C.TEAL, 0.62))
             y = paper.y + 56
-            for ln in fonts.wrap(self.preview, 21, paper.w - 44, "mono")[:7]:
+            for ln in fonts.wrap(self.preview, 21, paper.w - 44, "mono")[:6]:
                 fonts.draw(surf, ln, (paper.x + 22, y), 21, C.INK, "mono")
                 y += 30
-            self._pb_card(surf, pygame.Rect(side.x, paper.bottom + 24, side.w, 92), pb)
+            self._pb_card(surf, pygame.Rect(side.x, paper.bottom + 18, side.w, 88), pb)
+            hist = S.history(self.app.save, "text")[-2:][::-1]
+            led = pygame.Rect(side.x, paper.bottom + 126, side.w, 48 * 2 + 58)
+            self._ledger(surf, led, hist, 48)
         else:
             self._pb_card(surf, pygame.Rect(side.x, side.y, side.w, 92), pb)
-            hist = [r for r in self.app.save["history"] if r.get("kind") == "test"][-5:][::-1]
-            led = pygame.Rect(side.x, side.y + 116, side.w, 330)
-            D.panel(surf, led, fill=C.CREAM, shadow=7, radius=6, header=t("ts.recent").upper(),
-                    header_fill=C.shade(C.TEAL, 0.62))
-            if not hist:
-                fonts.draw(surf, tg("sc.free.empty"), (led.centerx, led.centery + 18), 24, C.SMOKE, "ui", "center")
-            y = led.y + 58
-            for r in hist:
-                fonts.draw(surf, f"{r['wpm']:.0f}", (led.x + 64, y), 34, C.INK, "title", "topright")
-                fonts.draw(surf, t("rs.wpm"), (led.x + 70, y + 12), 20, C.SMOKE, "ui")
-                fonts.draw(surf, f"{r['acc']:.1f}%", (led.x + 108, y + 6), 24, C.shade(C.TEAL, 0.7), "ui")
-                fonts.draw(surf, fonts.clip(S.describe(r), 22, 200), (led.x + 186, y + 6), 22, C.INK, "ui")
-                fonts.draw(surf, r.get("date", "")[5:], (led.right - 18, y + 6), 22, C.SMOKE, "ui", "topright")
-                D.dashed_line(surf, C.shade(C.CREAM, 0.8), (led.x + 16, y + 46), (led.right - 16, y + 46), 4, 4, 1)
-                y += 52
+            hist = S.history(self.app.save, "test")[-6:][::-1]
+            led = pygame.Rect(side.x, side.y + 116, side.w, 52 * 6 + 58)
+            self._ledger(surf, led, hist)
+
+    def _ledger(self, surf, led, hist, row_h: int = 52) -> None:
+        D.panel(surf, led, fill=C.CREAM, shadow=7, radius=6, header=t("ts.recent").upper(),
+                header_fill=C.shade(C.TEAL, 0.62))
+        if not hist:
+            fonts.draw(surf, tg("sc.free.empty"), (led.centerx, led.centery + 18), 24, C.SMOKE, "ui", "center")
+        y = led.y + 58
+        for r in hist:
+            fonts.draw(surf, f"{r['wpm']:.0f}", (led.x + 64, y), 34, C.INK, "title", "topright")
+            fonts.draw(surf, t("rs.wpm"), (led.x + 70, y + 12), 20, C.SMOKE, "ui")
+            fonts.draw(surf, f"{r['acc']:.1f}%", (led.x + 108, y + 6), 24, C.shade(C.TEAL, 0.7), "ui")
+            fonts.draw(surf, fonts.clip(S.safe_describe(r), 22, 200), (led.x + 186, y + 6), 22, C.INK, "ui")
+            fonts.draw(surf, str(r.get("date", ""))[5:], (led.right - 18, y + 6), 22, C.SMOKE, "ui", "topright")
+            D.dashed_line(surf, C.shade(C.CREAM, 0.8), (led.x + 16, y + row_h - 6), (led.right - 16, y + row_h - 6), 4, 4, 1)
+            y += row_h
 
     def _pb_card(self, surf, rect, pb) -> None:
         D.panel(surf, rect, fill=C.shade(C.LACQUER, 1.1), shadow=6, radius=6)
@@ -362,12 +371,14 @@ class FreeSetupScene(Scene):
         if pb:
             fonts.draw(surf, f"{pb['wpm']:.0f}", (rect.x + 92, rect.centery), 48, C.BRASS, "title", "midleft",
                        shadow=C.INK)
-            fonts.draw(surf, t("ts.pb", wpm=round(pb["wpm"]), acc=round(pb["acc"])), (rect.x + 196, rect.centery - 12),
+            fonts.draw(surf, t("ts.pb", wpm=round(pb["wpm"]), acc=round(pb.get("acc", 0))), (rect.x + 196, rect.centery - 12),
                        24, C.CREAM, "ui", "midleft")
-            fonts.draw(surf, pb.get("date", ""), (rect.x + 196, rect.centery + 14), 20, C.SMOKE, "ui", "midleft")
+            fonts.draw(surf, str(pb.get("date", "")), (rect.x + 196, rect.centery + 14), 20, C.SMOKE, "ui", "midleft")
         else:
-            for n, ln in enumerate(fonts.wrap(t("ts.nopb"), 24, rect.w - 120)[:2]):
-                fonts.draw(surf, ln, (rect.x + 92, rect.centery - 11 + n * 24), 24, C.SMOKE, "ui", "midleft")
+            lines = fonts.wrap(t("ts.nopb"), 24, rect.w - 120)[:2]
+            for n, ln in enumerate(lines):
+                fonts.draw(surf, ln, (rect.x + 92, rect.centery + (n - (len(lines) - 1) / 2) * 24), 24, C.SMOKE,
+                           "ui", "midleft")
 
 
 # ===================================================================== typing
@@ -429,7 +440,7 @@ class TypingScene(Scene):
 
     @property
     def now(self) -> float:
-        return self.app.time
+        return S.clock(self.app)
 
     # ------------------------------------------------------------ text layout (terminal lines_from)
     def lines_from(self, start: int, max_lines: int) -> list:
@@ -569,7 +580,11 @@ class TypingScene(Scene):
         wpm, sec, err = s.per_second(now)
         record = {**{k: v for k, v in self.cfg.items()}, **summary, "date": date.today().isoformat()}
         key = S.pb_key(self.cfg)
-        pb = app.save["pbs"].get(key)
+        if not isinstance(app.save["pbs"], dict):
+            app.save["pbs"] = {}
+        if not isinstance(app.save["history"], list):
+            app.save["history"] = []
+        pb = S.pbs(app.save).get(key)
         valid = summary["time"] >= 5 and summary["acc"] >= 50
         new_pb = valid and (pb is None or summary["wpm"] > pb["wpm"])
         if new_pb:
@@ -578,8 +593,8 @@ class TypingScene(Scene):
         if valid:
             app.save["history"] = (app.save["history"] + [record])[-60:]
             st = app.save["stats"]
-            st["best_wpm"] = max(st["best_wpm"], summary["wpm"])
-            st["words"] += summary["words"]
+            st["best_wpm"] = max(S.num(st.get("best_wpm")), summary["wpm"])
+            st["words"] = int(S.num(st.get("words"))) + summary["words"]
         app.save.write()
         app.audio.play("win" if new_pb else "confirm")
         self.result = ResultScene(app, self.cfg, summary, wpm, err, new_pb, pb, sec, valid=valid)
@@ -830,7 +845,10 @@ class ResultScene(Scene):
                 (t("rs.time"), f"{s['time']:.0f} s"),
                 (t("rs.chars"), f"{s['correct']}/{s['incorrect']}/{s['extra']}/{s['missed']}")]
         x = 60
-        widths = [220, 250, 220, 476]
+        gap = 20
+        avail = C.W - 2 * 60 - gap * (len(cols) - 1)
+        weights = (2, 2, 2, 4)
+        widths = [int(avail * wt / sum(weights)) for wt in weights]
         for n, ((label, val), w) in enumerate(zip(cols, widths)):
             k = ease("out_back", (self.age - 0.5 - n * 0.08) / 0.35)
             if k <= 0:
@@ -838,13 +856,22 @@ class ResultScene(Scene):
                 continue
             r = pygame.Rect(x, 470 + int((1 - k) * 30), w, 104)
             D.panel(surf, r, fill=C.shade(C.LACQUER, 1.1), shadow=6, radius=6)
-            fonts.draw(surf, label.upper(), (r.x + 16, r.y + 12), 18, C.SMOKE, "title")
-            fonts.draw(surf, val, (r.x + 14, r.y + 38), 46, C.CREAM, "title", shadow=C.INK)
+            ls = fonts.fit_size(label.upper(), 18, w - 28, "title", 11)
+            fonts.draw(surf, label.upper(), (r.x + 16, r.y + 12), ls, C.SMOKE, "title")
+            vs = fonts.fit_size(val, 46, w - 28, "title", 18)
+            fonts.draw(surf, val, (r.x + 14, r.y + 38 + (46 - vs) // 2), vs, C.CREAM, "title", shadow=C.INK)
             if n == 3:
-                fonts.draw(surf, t("rs.chars_d"), (r.right - 14, r.y + 14), 20, C.SMOKE, "ui", "topright")
-            x += w + 20
+                cap = t("rs.chars_d")
+                lw = fonts.measure(label.upper(), ls, "title")[0]
+                room = w - lw - 48
+                cs = fonts.fit_size(cap, 20, room, "ui", 12)
+                if fonts.measure(cap, cs, "ui")[0] <= room:
+                    fonts.draw(surf, cap, (r.right - 14, r.y + 14), cs, C.SMOKE, "ui", "topright")
+                else:
+                    fonts.draw(surf, fonts.clip(cap, 18, w - 28), (r.x + 16, r.bottom - 8), 18, C.SMOKE, "ui",
+                               "bottomleft")
+            x += w + gap
         self.buttons.draw(surf)
-        S.hint_row(surf, t("rs.hint"), (C.W - 40, C.H - 14), "bottomright")
         self._draw_stamp(surf)
         self.fx.draw(surf)
 

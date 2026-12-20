@@ -19,7 +19,7 @@ import pygame
 from keycap_gambit import kbdesign as KD
 from keycap_gambit import trainer as TR
 from keycap_gambit.practice import (COUNTS, FREE_KINDS, TIMES, _cycle, cycle_typing_lang, describe,  # noqa: F401
-                                    finger_name, free_kind, lesson_tip, lesson_title, lesson_unlocked, pb_key,
+                                    finger_name, free_kind, lesson_tip, lesson_title, pb_key,
                                     sound_name, wrap_indices)
 
 from .. import config as C
@@ -353,18 +353,68 @@ def lesson_section(i: int) -> str:
     return "text"
 
 
+def clock(app) -> float:
+    """The typing clock: ``app.now`` (unclamped real seconds) when the core has it."""
+    v = getattr(app, "now", None)
+    return float(v) if isinstance(v, (int, float)) else app.time
+
+
+def num(v, default=0.0) -> float:
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    return f if f == f and abs(f) != float("inf") else default
+
+
+def lesson_rec(save, les_id: str) -> dict:
+    """A lesson record that is always a dict with numeric stars / wpm / acc."""
+    recs = save["lessons"] if isinstance(save["lessons"], dict) else {}
+    r = recs.get(les_id)
+    if not isinstance(r, dict):
+        return {}
+    return {"stars": int(max(0, min(3, num(r.get("stars"))))), "wpm": num(r.get("wpm")), "acc": num(r.get("acc"))}
+
+
+def history(save, kind: str | None = None) -> list:
+    """History entries that are usable (dicts with numeric wpm and acc)."""
+    h = save["history"] if isinstance(save["history"], list) else []
+    out = [r for r in h if isinstance(r, dict) and isinstance(r.get("wpm"), (int, float))
+           and isinstance(r.get("acc"), (int, float))]
+    return [r for r in out if kind is None or r.get("kind") == kind]
+
+
+def pbs(save) -> dict:
+    p = save["pbs"] if isinstance(save["pbs"], dict) else {}
+    return {k: v for k, v in p.items() if isinstance(v, dict) and isinstance(v.get("wpm"), (int, float))
+            and isinstance(v.get("acc", 0), (int, float))}
+
+
+def safe_describe(r: dict) -> str:
+    try:
+        return describe(r)
+    except (KeyError, TypeError, ValueError):
+        return str(r.get("lang", ""))
+
+
+def lesson_unlocked(app, i: int) -> bool:
+    """``practice.lesson_unlocked`` (first lesson, --unlock-all, or a star in the previous one),
+    tolerant of damaged records."""
+    if i == 0 or getattr(app.args, "unlock_all", False):
+        return True
+    return lesson_rec(app.save, TR.LESSONS[i - 1].id).get("stars", 0) > 0
+
+
 def course_progress(save) -> tuple:
-    recs = save["lessons"]
-    done = sum(1 for les in TR.LESSONS if recs.get(les.id, {}).get("stars"))
-    stars = sum(recs.get(les.id, {}).get("stars", 0) for les in TR.LESSONS)
+    done = sum(1 for les in TR.LESSONS if lesson_rec(save, les.id).get("stars"))
+    stars = sum(lesson_rec(save, les.id).get("stars", 0) for les in TR.LESSONS)
     return done, stars
 
 
 def next_lesson(app) -> int:
     """The first unlocked lesson without stars (the one the course suggests), else the last."""
-    recs = app.save["lessons"]
     for n, les in enumerate(TR.LESSONS):
-        if not recs.get(les.id, {}).get("stars") and lesson_unlocked(app, n):
+        if not lesson_rec(app.save, les.id).get("stars") and lesson_unlocked(app, n):
             return n
     return len(TR.LESSONS) - 1
 

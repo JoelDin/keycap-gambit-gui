@@ -105,7 +105,7 @@ class CourseScene(Scene):
         return S.lesson_unlocked(self.app, i)
 
     def rec(self, i: int) -> dict:
-        return self.app.save["lessons"].get(TR.LESSONS[i].id, {})
+        return S.lesson_rec(self.app.save, TR.LESSONS[i].id)
 
     def _refresh_texts(self) -> None:
         i = self.index
@@ -254,18 +254,40 @@ class CourseScene(Scene):
         self._draw_card(surf)
         self._draw_house_tip(surf)
         self.fx.draw(surf)
-        S.hint_row(surf, t("co.hint").replace("↑↓", "←↑↓→"), (48, C.H - 14), "bottomleft", 20)
+        S.hint_row(surf, t("co.hint").replace("↑↓", "←↑↓→"), (C.W - 44, C.H - 12), "bottomright", 20)
 
     # ------------------------------------------------------------ pieces
+    def _section_label(self, row: int) -> tuple:
+        xs = [COL_X0 + c * COL_DX for c in _ROWS[row][1]]
+        label = tg("sc.sec." + SECTIONS[row])
+        w, h = fonts.measure(label, 17, "title")
+        return label, pygame.Rect(min(xs) - NODE_W // 2, ROW_Y[row] - 64, w, h), max(xs) + NODE_W // 2
+
+    def _knight_spot(self) -> tuple:
+        """Where the knight stands: the node's top-right corner, or its left side when that
+        corner would sit on the row's section header."""
+        i = self.next
+        x, y = self.pos[i]
+        row = next(r for r, (_row, cols) in enumerate(_ROWS) if i < sum(len(c) for _r, c in _ROWS[:r + 1]))
+        _label, lr, _end = self._section_label(row)
+        spot = pygame.Rect(0, 0, 36, 40)
+        spot.midbottom = (x + NODE_W // 2 + 2, y - NODE_H // 2 + 6)
+        if spot.inflate(8, 8).colliderect(lr):
+            return x - NODE_W // 2 - 20, y + 10, row
+        return spot.centerx, y - NODE_H // 2 + 4, row
+
     def _draw_sections(self, surf) -> None:
-        for row, sec in enumerate(SECTIONS):
-            y = ROW_Y[row] - 64
-            xs = [COL_X0 + c * COL_DX for c in _ROWS[row][1]]
-            x = min(xs) - NODE_W // 2
-            label = tg("sc.sec." + sec)
-            r = fonts.draw(surf, label, (x, y), 17, C.shade(C.MINT, 0.85), "title")
-            D.dashed_line(surf, C.shade(C.TEAL, 0.8), (r.right + 10, r.centery), (max(xs) + NODE_W // 2, r.centery),
-                          4, 6, 2)
+        kx, ky, krow = self._knight_spot()
+        for row in range(len(SECTIONS)):
+            label, lr, end = self._section_label(row)
+            r = fonts.draw(surf, label, lr.topleft, 17, C.shade(C.MINT, 0.85), "title")
+            a, b = r.right + 10, end
+            if row == krow and a < kx + 26 and kx - 26 < b:
+                if kx - 26 > a:
+                    D.dashed_line(surf, C.shade(C.TEAL, 0.8), (a, r.centery), (kx - 26, r.centery), 4, 6, 2)
+                a = kx + 26
+            if a < b:
+                D.dashed_line(surf, C.shade(C.TEAL, 0.8), (a, r.centery), (b, r.centery), 4, 6, 2)
 
     def _draw_road(self, surf) -> None:
         reach = self.next
@@ -336,8 +358,8 @@ class CourseScene(Scene):
         i = self.next
         x, y = self.pos[i]
         hop = abs(math.sin(self.age * 2.6)) * 7
-        kx = x + NODE_W // 2 + 2
-        base = y - NODE_H // 2 + 4 - 5 * self.lifts[i].value
+        kx, base, _row = self._knight_spot()
+        base -= 5 * self.lifts[i].value
         top = base - 14 - hop - (1 - k) * 60
         shadow_w = 22 - hop * 1.2
         pygame.draw.ellipse(surf, C.INK, (kx - shadow_w / 2, base, shadow_w, 6))
@@ -371,20 +393,34 @@ class CourseScene(Scene):
         rec = self.rec(i)
         stars = rec.get("stars", 0)
         S.draw_stars_row(surf, (x + 52, y + 22), stars, 15, 6, empty=C.shade(C.CREAM, 0.82))
-        best = t("co.best", wpm=rec.get("wpm", 0), acc=rec.get("acc", 0)) if rec else tg("sc.best_none")
-        best_lines = fonts.wrap(best, 22, w - 124)
-        for n, ln in enumerate(best_lines[:2]):
-            fonts.draw(surf, ln, (x + 118, y + 22 + (n - (len(best_lines[:2]) - 1) / 2) * 20), 22,
-                       C.shade(C.PLUM, 1.2) if rec else C.SMOKE, "ui", "midleft")
+        if rec:
+            best = t("co.best", wpm=f"{rec['wpm']:g}", acc=f"{rec['acc']:g}")
+            bs = fonts.fit_size(best, 22, w - 124, "ui", 15)
+            fonts.draw(surf, fonts.clip(best, bs, w - 124), (x + 118, y + 22), bs, C.shade(C.PLUM, 1.2), "ui",
+                       "midleft")
+        else:
+            best_lines = fonts.wrap(tg("sc.best_none"), 22, w - 124)[:2]
+            for n, ln in enumerate(best_lines):
+                fonts.draw(surf, ln, (x + 118, y + 22 + (n - (len(best_lines) - 1) / 2) * 20), 22, C.SMOKE, "ui",
+                           "midleft")
         y += 54
         pygame.draw.line(surf, C.shade(C.CREAM, 0.8), (x, y), (x + w, y), 2)
         y += 12
         # the tip
-        tip_lines = fonts.wrap(self.tip_text, 23, w)
         max_tip = 7 if les.kind != "keys" else 5
-        for ln in tip_lines[:max_tip]:
-            fonts.draw(surf, ln, (x, y), 23, C.INK, "ui")
-            y += 23
+        tsize = 23
+        tip_lines = fonts.wrap(self.tip_text, tsize, w)
+        if len(tip_lines) > max_tip:
+            tsize = 21
+            tip_lines = fonts.wrap(self.tip_text, tsize, w)
+        if len(tip_lines) > max_tip:
+            tip_lines = tip_lines[:max_tip]
+            tip_lines[-1] = fonts.clip(tip_lines[-1] + " …", tsize, w - 4)
+            if not tip_lines[-1].endswith("…"):
+                tip_lines[-1] = tip_lines[-1].rstrip(" .,;:") + "…"
+        for ln in tip_lines:
+            fonts.draw(surf, ln, (x, y), tsize, C.INK, "ui")
+            y += tsize
         y += 10
         # new keys with their fingers
         keys = self.new_keys
@@ -419,9 +455,11 @@ class CourseScene(Scene):
             D.icon(surf, "lock", (x + 14, gy - 22), 26, C.SIGNAL)
             for n, ln in enumerate(fonts.wrap(t("co.locked"), 22, w - 36)[:2]):
                 fonts.draw(surf, ln, (x + 34, gy - 32 + n * 20), 22, C.shade(C.SIGNAL, 0.8), "ui", "midleft")
-        goal_lines = fonts.wrap(self.goal, 20, w)
+        gs = fonts.fit_size(self.goal, 20, w, "ui", 16)
+        goal_lines = [self.goal] if fonts.measure(self.goal, gs, "ui")[0] <= w else fonts.wrap(self.goal, 20, w)
         for n, ln in enumerate(goal_lines[:2]):
-            fonts.draw(surf, ln, (x, gy + n * 18 - (len(goal_lines[:2]) - 1) * 18), 20, C.shade(C.PLUM, 1.15), "ui")
+            fonts.draw(surf, ln, (x, gy + n * 18 - (len(goal_lines[:2]) - 1) * 18), gs if len(goal_lines) == 1 else 20,
+                       C.shade(C.PLUM, 1.15), "ui")
         if les.min_wpm:
             pass
         btn = self.start_btn
@@ -435,9 +473,9 @@ class CourseScene(Scene):
         if k <= 0:
             return
         text = t(f"co.tip{self.tip}")
-        lines = len(fonts.wrap(text, 18, 310))
-        r = pygame.Rect(0, 0, 340, 22 * lines + 30)
-        r.bottomleft = (448, C.H - 6 + int((1 - k) * 60))
+        lines = len(fonts.wrap(text, 18, 330))
+        r = pygame.Rect(0, 0, 360, 22 * lines + 26)
+        r.bottomleft = (44, C.H - 8 + int((1 - k) * 60))
         D.sticker(surf, r, fill=C.mix(C.MINT, C.CREAM, 0.55), angle=-1.6 + math.sin(self.age * 0.9) * 0.4,
                   text=text, size=18, color=C.INK, shadow=4)
 

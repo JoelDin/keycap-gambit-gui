@@ -181,7 +181,7 @@ class SchoolTest(unittest.TestCase):
         sc = free.TypingScene(self.app, cfg, random.Random(4))
         self.go(sc)
         s = sc.session
-        t0 = self.app.time
+        t0 = sc.now
         k = 0
         for w in s.words[:30]:
             for ch in w + " ":
@@ -243,6 +243,25 @@ class SchoolTest(unittest.TestCase):
             self.assertIn(n, dbg)
             self.go(dbg[n](self.app))
             self.frames(30)
+
+    def test_corrupted_save_entries_do_not_crash(self):
+        from keycap_gambit_gui import scenes
+        save = self.app.save
+        save["pbs"] = {"time30": {}, "time:30:es:0": None, "words:25:es:0": {"wpm": "x"}, "ok": 5}
+        save["history"] = [None, 3, {"kind": "test"}, {"kind": "test", "wpm": 50.0, "acc": 90.0}]
+        save["lessons"] = {"f_j": None, "d_k": {"stars": "3"}, "s_l": 7}
+        save["stats"]["words"] = None
+        dbg = scenes.debug_scenes()
+        for n in ("learn", "free_time", "free_text", "stats", "lesson"):
+            self.go(dbg[n](self.app))
+            self.frames(40)
+        from keycap_gambit_gui.scenes import free
+        cfg = {"kind": "test", "mode": "words", "amount": 10, "punct": False, "lang": "es"}
+        sc = free.TypingScene(self.app, cfg, random.Random(7))
+        self.go(sc)
+        free.simulate(sc, 10, cps=5)
+        self.assertTrue(sc.done)
+        self.frames(60)
 
     def test_strings_in_every_language(self):
         from keycap_gambit_gui.i18n import G, UI_LANGS, set_lang, tg
