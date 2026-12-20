@@ -29,7 +29,16 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: python -m pip install . pyinstaller pillow
+        shell: bash
+        run: |
+          python -m pip install . pillow
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # PyInstaller's bootloader compiled here from source, not the prebuilt one shared by
+            # thousands of programs (malware included) that antivirus heuristics key on
+            PYINSTALLER_COMPILE_BOOTLOADER=1 python -m pip install --no-binary pyinstaller pyinstaller
+          else
+            python -m pip install pyinstaller
+          fi
       - name: Build
         id: build
         run: python packaging/build.py

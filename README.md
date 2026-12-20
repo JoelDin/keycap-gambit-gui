@@ -141,7 +141,7 @@ Type anywhere on these screens to hear the switch and watch the key go down.
 
 | System | File | How to open it the first time |
 |---|---|---|
-| **Windows** 10/11 | [`KeycapGambit-windows-x64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-windows-x64.zip) | Unzip and open `KeycapGambit.exe`. If you see "Windows protected your PC": **More info → Run anyway**. |
+| **Windows** 10/11 | [`KeycapGambit-windows-x64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-windows-x64.zip) | Unzip and open `KeycapGambit\KeycapGambit.exe` (keep the `_internal` folder next to it). If you see "Windows protected your PC": **More info → Run anyway**. If your antivirus blocks it, it is a false positive: Windows Security → Protection history → **Allow**. |
 | **macOS** M1–M4 | [`KeycapGambit-macos-arm64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-macos-arm64.zip) | Unzip, drag it to Applications, then **right-click → Open → Open**. Or System Settings → Privacy & Security → **Open Anyway**. |
 | **macOS** Intel | [`KeycapGambit-macos-x64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-macos-x64.zip) | The same. |
 | **Linux** x64 | [`KeycapGambit-linux-x64.tar.gz`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-linux-x64.tar.gz) | `tar xzf KeycapGambit-linux-x64.tar.gz` and run `./KeycapGambit`. |
