@@ -116,7 +116,7 @@ class ShopScene(Scene):
             self._owned_key = okey
             self.owned = []
             for i, g in enumerate(run.gadgets):
-                counter = g.get("n") if g["id"] in ("plant", "energy") else None
+                counter = R.gadget_counter(g)
                 self.owned.append(R.GadgetCard(g["id"], (MAIN_X + 60 + i * 114, OWN_Y + 2), 96, 112, seed=i * 2.1,
                                                counter=counter))
         self.board.set_colors(R.board_colors(self.app, run.switches))

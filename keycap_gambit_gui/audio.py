@@ -84,6 +84,7 @@ class Audio:
         self.enabled = bool(enabled and self.ok)
         self.sfx_vol = float(sfx_vol)
         self.music_vol = float(music_vol)
+        self._refresh_at = 0.0
         self.music_scale = 1.0
         self.bank: dict = {}
         self.tracks: dict = {}
@@ -244,6 +245,12 @@ class Audio:
         self._delayed.append(_Delayed(time.monotonic() + delay, fn))
 
     # ------------------------------------------------------------ music
+    def _apply_music_volume(self) -> None:
+        ch = pygame.mixer.Channel(self._music_ch)
+        ch.set_volume(self._music_volume() if self.enabled else 0.0)
+        if self._refresh_at:            # a fade is running: it would overwrite this, so repeat later
+            self._refresh_at = max(self._refresh_at, time.monotonic() + 0.05)
+
     def _music_volume(self) -> float:
         return max(0.0, min(1.0, self.music_vol * self.music_scale * 0.9))
 
@@ -253,9 +260,8 @@ class Audio:
         if not self.ok:
             return
         if name == self._music_name:
-            ch = pygame.mixer.Channel(self._music_ch)
-            ch.set_volume(self._music_volume() if self.enabled else 0.0)
-            if name is None or ch.get_busy():
+            self._apply_music_volume()
+            if name is None or pygame.mixer.Channel(self._music_ch).get_busy():
                 return
         self._want = name
         self._start_music()
@@ -274,8 +280,12 @@ class Audio:
         self._music_ch = 1 - self._music_ch
         ch = pygame.mixer.Channel(self._music_ch)
         ch.stop()
-        ch.play(self.tracks[name], loops=-1, fade_ms=MUSIC_FADE_MS)
-        ch.set_volume(self._music_volume() if self.enabled else 0.0)
+        # SDL_mixer's fade-in ramps to the volume the channel had BEFORE play() and ignores any
+        # set_volume() during the fade: set it first, and again once the fade is over
+        vol = self._music_volume() if self.enabled else 0.0
+        ch.set_volume(vol)
+        ch.play(self.tracks[name], loops=-1, fade_ms=MUSIC_FADE_MS if vol > 0 else 0)
+        self._refresh_at = time.monotonic() + MUSIC_FADE_MS / 1000 + 0.05
 
     @property
     def music_name(self) -> str | None:
@@ -288,7 +298,7 @@ class Audio:
         if music is not None:
             self.music_vol = float(music)
         if self.ok:
-            pygame.mixer.Channel(self._music_ch).set_volume(self._music_volume() if self.enabled else 0.0)
+            self._apply_music_volume()
 
     def set_enabled(self, on: bool) -> None:
         self.enabled = bool(on and self.ok)
@@ -297,10 +307,13 @@ class Audio:
                 for i in range(pygame.mixer.get_num_channels()):
                     if i > 1:
                         pygame.mixer.Channel(i).stop()
-            pygame.mixer.Channel(self._music_ch).set_volume(self._music_volume() if self.enabled else 0.0)
+            self._apply_music_volume()
 
     # ------------------------------------------------------------ per frame
     def update(self, dt: float = 0.0) -> None:
+        if self._refresh_at and time.monotonic() >= self._refresh_at and self.ok:
+            self._refresh_at = 0.0
+            pygame.mixer.Channel(self._music_ch).set_volume(self._music_volume() if self.enabled else 0.0)
         if self._want is not None and self._want in self.tracks:
             self._start_music()
         if self._delayed:

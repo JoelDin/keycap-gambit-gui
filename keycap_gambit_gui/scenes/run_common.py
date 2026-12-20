@@ -285,6 +285,15 @@ class ClassicBoard:
                      press=sp.value if sp else 0.0, size=max(10, int(u * 0.4)), kind="title", radius=5)
 
 
+def gadget_counter(g: dict):
+    """The badge on a gadget card: the Plant's current +mult, the Energy Drink's hands left."""
+    if g["id"] == "plant":
+        return 2 * g.get("n", 0)
+    if g["id"] == "energy":
+        return g.get("n", 0)
+    return None
+
+
 def _rgb(c) -> tuple:
     return C.hex_rgb(c) if isinstance(c, str) else tuple(c[:3])
 

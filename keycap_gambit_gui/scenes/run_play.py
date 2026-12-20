@@ -539,7 +539,7 @@ class PlayScene(Scene):
         cards = []
         for i, g in enumerate(run.gadgets):
             cx = MAIN_X + 58 + i * 116
-            counter = g.get("n") if g["id"] in ("plant", "energy") else None
+            counter = R.gadget_counter(g)
             c = old.get(g["id"]) or R.GadgetCard(g["id"], (cx, GADGET_Y), 100, 118, seed=i * 1.7, counter=counter)
             c.home = [cx, GADGET_Y]
             c.counter = counter

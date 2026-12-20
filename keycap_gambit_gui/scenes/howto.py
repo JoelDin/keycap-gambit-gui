@@ -13,7 +13,7 @@ import pygame
 
 from keycap_gambit import content as KC
 from keycap_gambit import kbdesign as KD
-from keycap_gambit.engine import gadget_desc
+from keycap_gambit.engine import gadget_desc, speed_mult
 
 from .. import config as C
 from ..i18n import get_lang, t, tg
@@ -286,7 +286,7 @@ class HowToScene(Scene):
         done_words = len(text[:n].split()) if n < len(text) else len(words)
         chips = done_words * 6
         wpm = 74
-        mult = round(wpm / 40, 1)
+        mult = round(speed_mult(wpm), 1)
         acc = 0.96
         ty = box.bottom + 40
         tw = 150
