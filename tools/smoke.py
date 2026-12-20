@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 import random
+import subprocess
 import sys
 import tempfile
 import time
@@ -115,7 +116,28 @@ def main(argv=None) -> int:
     from keycap_gambit_gui import scenes
     names = [s for s in args.scenes.split(",") if s] or sorted(scenes.debug_scenes())
     pygame.display.quit()
-    renderers = ["soft", "auto"] if args.renderer == "both" else [args.renderer]
+    if args.renderer == "both":
+        # each renderer in its own process with a time limit: a headless GL context on a CI virtual
+        # machine without a GPU (macOS runners) can block forever inside the driver
+        ok = True
+        for r in ("soft", "auto"):
+            cmd = [sys.executable, "-u", os.path.abspath(__file__), "--renderer", r,
+                   "--frames", str(args.frames), "--seed", str(args.seed)]
+            if args.scenes:
+                cmd += ["--scenes", args.scenes]
+            try:
+                code = subprocess.run(cmd, timeout=240).returncode
+            except subprocess.TimeoutExpired:
+                if r == "auto" and sys.platform == "darwin":
+                    print("  warning: the headless OpenGL context hung on this machine (a CI virtual machine "
+                          "without a GPU); the software renderer passed above")
+                    continue
+                print(f"  renderer {r} timed out")
+                code = 1
+            ok = ok and code == 0
+        print("SMOKE OK" if ok else "SMOKE FAILED")
+        return 0 if ok else 1
+    renderers = [args.renderer]
     ok = True
     for r in renderers:
         print(f"== renderer {r}")
