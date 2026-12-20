@@ -603,8 +603,13 @@ class SwitchListScene(Scene):
         home = os.path.expanduser("~")
         if path.startswith(home):
             path = "~" + path[len(home):]
+        avail = LIST_RECT.w - 28
         line = t("sd.add", path=path)
-        fonts.draw(surf, fonts.clip(line, 17, LIST_RECT.w - 28, "ui"), (LIST_RECT.x + 14, LIST_RECT.bottom - 12), 17,
+        tail = path
+        while len(tail) > 4 and fonts.measure(line, 17, "ui")[0] > avail:
+            tail = tail[1:]
+            line = t("sd.add", path="…" + tail)
+        fonts.draw(surf, fonts.clip(line, 17, avail, "ui"), (LIST_RECT.x + 14, LIST_RECT.bottom - 12), 17,
                    C.SMOKE, "ui", "bottomleft")
 
     def _draw_stage(self, surf):

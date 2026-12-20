@@ -309,8 +309,8 @@ class HowToScene(Scene):
         fonts.draw(surf, tg("ht.formula"), (st.centerx, st.bottom - 22), 24, C.BRASS, "ui", "midbottom")
 
     def _p_hands(self, surf, st):
-        y = st.y + 26
-        rh = 80
+        y = st.y + 18
+        rh = (st.h - 36 - 5 * 6) // 6
         for n, hid in enumerate(KC.HAND_ORDER):
             c, m, _dc, _dm = KC.HAND_TYPES[hid]
             k = ease("out_back", (self.pt - n * 0.07) / 0.35)
@@ -345,23 +345,26 @@ class HowToScene(Scene):
         pid = PAGES[self.page]
         half = (len(KC.GADGETS) + 1) // 2
         chunk = KC.GADGETS[:half] if pid == "gadgets1" else KC.GADGETS[half:]
-        cw, ch = 164, 248
-        gx = (st.w - 4 * cw) // 5
+        cols, gap = 3, 16
+        cw = (st.w - 40 - (cols - 1) * gap) // cols
+        ch = (st.h - 40 - 2 * 14) // 3
         for n, g in enumerate(chunk):
-            col, row = n % 4, n // 4
-            base = pygame.Rect(st.x + gx + col * (cw + gx), st.y + 22 + row * (ch + 20), cw, ch)
+            col, row = n % cols, n // cols
+            base = pygame.Rect(st.x + 20 + col * (cw + gap), st.y + 22 + row * (ch + 14), cw, ch - 4)
             hover = base.collidepoint(self.mouse)
             k = ease("out_back", (self.pt - n * 0.05) / 0.4)
             sway = math.sin(self.pt * 1.6 + n * 1.3) * 3
-            r = base.move(0, int(sway - (10 if hover else 0) + (1 - k) * 40))
-            fr = D.keycap(surf, r, C.CREAM if not hover else C.BRASS, None, depth=10, shadow=6 if not hover else 9)
-            D.icon(surf, g.id, (fr.centerx, fr.y + 52), 70, angle=math.sin(self.pt * 2 + n) * 4)
+            r = base.move(0, int(sway - (8 if hover else 0) + (1 - k) * 40))
+            fr = D.keycap(surf, r, C.CREAM if not hover else C.BRASS, None, depth=9, shadow=6 if not hover else 9)
+            D.icon(surf, g.id, (fr.x + 38, fr.y + 36), 54, angle=math.sin(self.pt * 2 + n) * 4)
             name = t("g." + g.id)
-            for k2, ln in enumerate(fonts.wrap(name, 22, fr.w - 16)[:2]):
-                fonts.draw(surf, ln, (fr.centerx, fr.y + 98 + k2 * 21), 22, C.INK, "ui", "midtop")
-            for k2, ln in enumerate(fonts.wrap(gadget_desc(g.id), 17, fr.w - 18)[:4]):
-                fonts.draw(surf, ln, (fr.centerx, fr.y + 146 + k2 * 18), 17, C.shade(C.PLUM, 1.2), "ui", "midtop")
-            D.sticker(surf, pygame.Rect(r.right - 48, r.y - 10, 52, 28), fill=C.BRASS, angle=10, text=f"${g.price}",
+            nl = fonts.wrap(name, 22, fr.w - 86)[:3]
+            for k2, ln in enumerate(nl):
+                fonts.draw(surf, ln, (fr.x + 76, fr.y + 8 + k2 * 20), 22, C.INK, "ui")
+            y0 = fr.y + max(68, 14 + 20 * len(nl))
+            for k2, ln in enumerate(fonts.wrap(gadget_desc(g.id), 19, fr.w - 20)[:3]):
+                fonts.draw(surf, ln, (fr.x + 10, y0 + k2 * 19), 19, C.shade(C.PLUM, 1.1), "ui")
+            D.sticker(surf, pygame.Rect(r.right - 50, r.bottom - 30, 52, 28), fill=C.BRASS, angle=-8, text=f"${g.price}",
                       size=19, color=C.INK, kind="title", shadow=3)
 
     def _p_shop(self, surf, st):

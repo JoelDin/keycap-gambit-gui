@@ -158,6 +158,13 @@ class TestSwitchList(Base):
         sc.on_mouse("wheel", switches.LIST_RECT.center, -1)
         self.steps(10)
         surf = pygame.Surface((1280, 720), pygame.SRCALPHA)
+        real = KS.user_dirs
+        long = "C:\\Users\\someone\\AppData\\Roaming\\keycap-gambit\\" + "x" * 80 + "\\soundpacks"
+        KS.user_dirs = lambda: [long]
+        try:
+            sc.draw(surf)          # the footer path is clipped from the left: its end stays visible
+        finally:
+            KS.user_dirs = real
         for kind in list(switches.KIND_COLORS):
             switches.draw_switch(surf, (300, 300), 140, kind, 0.5, 1.0)
 
