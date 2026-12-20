@@ -251,7 +251,7 @@ class FreeSetupScene(Scene):
         fonts.draw(surf, text, (56 + dx, y), 28, C.BRASS if sel else C.CREAM, "ui", "midleft")
 
     def _draw_mode_row(self, surf, y, sel) -> None:
-        fonts.draw(surf, t("fr.kind").upper(), (56, y - 62), 18, C.BRASS if sel else C.SMOKE, "title")
+        fonts.draw(surf, t("fr.kind").upper(), (56, y - 69), 18, C.BRASS if sel else C.SMOKE, "title")
         x = 56
         w, h = 206, 88
         cur = S.free_kind(self.app)
@@ -842,7 +842,7 @@ class ResultScene(Scene):
                          title=t("rs.graph"))
         # the ledger of small numbers
         cols = [(t("rs.raw"), f"{s['raw']:.0f}"), (t("rs.cons"), f"{s['consistency']:.0f}%"),
-                (t("rs.time"), f"{s['time']:.0f} s"),
+                (t("rs.time"), f"{s['time']:.0f}"),
                 (t("rs.chars"), f"{s['correct']}/{s['incorrect']}/{s['extra']}/{s['missed']}")]
         x = 60
         gap = 20
@@ -859,7 +859,9 @@ class ResultScene(Scene):
             ls = fonts.fit_size(label.upper(), 18, w - 28, "title", 11)
             fonts.draw(surf, label.upper(), (r.x + 16, r.y + 12), ls, C.SMOKE, "title")
             vs = fonts.fit_size(val, 46, w - 28, "title", 18)
-            fonts.draw(surf, val, (r.x + 14, r.y + 38 + (46 - vs) // 2), vs, C.CREAM, "title", shadow=C.INK)
+            vr = fonts.draw(surf, val, (r.x + 14, r.y + 38 + (46 - vs) // 2), vs, C.CREAM, "title", shadow=C.INK)
+            if n == 2:          # seconds: a small lowercase unit in the UI font, like the run screens
+                fonts.draw(surf, "s", (vr.right + 6, vr.bottom - 4), 30, C.SMOKE, "ui", "bottomleft")
             if n == 3:
                 cap = t("rs.chars_d")
                 lw = fonts.measure(label.upper(), ls, "title")[0]

@@ -611,18 +611,20 @@ class PlayScene(Scene):
             elif st.kind == "chips":
                 audio.play(f"tick{min(11, self.step_i)}")
                 self.chips_pop.kick(0.35)
-                self.fx.burst(tile_c.center, 8, "chip", colors=[C.COBALT, C.CREAM], speed=(120, 300), size=(12, 18))
+                self.fx.burst(tile_c.midtop, 8, "chip", colors=[C.COBALT, C.CREAM], speed=(120, 300), size=(12, 18),
+                              angle=(-170, -100), life=(0.35, 0.6), gravity=500)
             elif st.kind == "mult":
                 audio.play("mult")
                 self.mult_pop.kick(0.4)
-                self.fx.burst(tile_m.center, 8, "chip", colors=[C.SIGNAL, C.CREAM], speed=(120, 300), size=(12, 18))
+                self.fx.burst(tile_m.midtop, 8, "chip", colors=[C.SIGNAL, C.CREAM], speed=(120, 300), size=(12, 18),
+                              angle=(-80, -10), life=(0.35, 0.6), gravity=500)
             elif st.kind == "xmult":
                 audio.play("xmult")
                 self.mult_pop.kick(0.6)
                 self.app.fx.shake(4, 0.18)
                 self.app.fx.aberration(3)
-                self.fx.burst(tile_m.center, 14, "chip", colors=[C.SIGNAL, C.OXBLOOD, C.BRASS], speed=(160, 380),
-                              size=(12, 20))
+                self.fx.burst(tile_m.midtop, 14, "chip", colors=[C.SIGNAL, C.OXBLOOD, C.BRASS], speed=(160, 380),
+                              size=(12, 20), angle=(-80, -10), life=(0.35, 0.6), gravity=500)
             elif st.kind == "money":
                 audio.play("money")
                 mr = self._money_rect()
@@ -690,7 +692,8 @@ class PlayScene(Scene):
             self.score_anim_t = now
             self.score_pop.kick(0.45)
             sr = self._score_rect()
-            self.fx.burst(sr.center, 16, "chip", colors=[C.BRASS, C.CREAM, C.COBALT], speed=(120, 360), size=(12, 18))
+            self.fx.burst(sr.midtop, 16, "chip", colors=[C.BRASS, C.CREAM, C.COBALT], speed=(120, 360), size=(12, 18),
+                          angle=(-160, -20), life=(0.35, 0.6), gravity=500)
             self.state = "result"
             self.result_t = self.age
             audio = self.app.audio
@@ -1148,14 +1151,14 @@ class PlayScene(Scene):
         D.panel(surf, rec, fill=C.CREAM, shadow=7, radius=6)
         fonts.draw(surf, tg("run.receipt").upper(), (rec.x + 20, rec.y + 14), 20, C.shade(C.PLUM, 1.3), "title")
         D.dashed_line(surf, C.shade(C.CREAM, 0.7), (rec.x + 16, rec.y + 44), (rec.right - 16, rec.y + 44), 6, 5, 2)
-        clip = pygame.Rect(rec.x + 8, rec.y + 50, rec.w - 16, rec.h - 60)
+        clip = pygame.Rect(rec.x + 8, rec.y + 47, rec.w - 16, rec.h - 57)   # starts below the dashed rule
         old = surf.get_clip()
         surf.set_clip(clip)
         y0 = clip.y + 4 - int(self.rows_scroll.value)
         for n, (st, t0) in enumerate(self.rows):
             k = ease("out_back", (self.age - t0) / 0.25)
             yy = y0 + n * 34
-            if yy < clip.y - 34 or yy > clip.bottom:
+            if yy < clip.y - 2 or yy > clip.bottom:   # only whole rows: no sliver under the rule
                 continue
             dx = int((1 - k) * 60)
             label = fonts.clip(st.label, 24, 330)

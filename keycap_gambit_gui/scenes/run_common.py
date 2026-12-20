@@ -306,6 +306,25 @@ def board_colors(app, switches: dict, dim: bool = False) -> dict:
 RARITY = {4: C.SMOKE, 5: C.TEAL, 6: C.COBALT, 7: C.BRASS}
 
 
+def card_name_lines(name: str, size: int, width: int, min_size: int = 13) -> tuple:
+    """(size, up to two lines) for a card name: shrink a little, then break long single words
+    ("Repose-poignets", "Reposamuñecas") on their hyphen or with one, instead of cutting them."""
+    for sz in range(size, max(min_size, size - 1) - 1, -1):   # shrink one step at most, then break
+        lines = fonts.wrap(name, sz, width)
+        if len(lines) <= 2 and all(fonts.measure(ln, sz, "ui")[0] <= width for ln in lines):
+            return sz, lines
+    sz = max(min_size, size - 1)
+    words = name.split(" ")
+    if len(words) == 1 and len(words[0]) > 3:
+        w = words[0]
+        if "-" in w:
+            i = w.index("-") + 1
+            return sz, [w[:i], w[i:]]
+        i = (len(w) + 1) // 2
+        return sz, [w[:i] + "-", w[i:]]
+    return sz, fonts.wrap(name, sz, width)[:2]
+
+
 class GadgetCard:
     """A gadget as a tall keycap-card with its pictogram: idle sway (each card its own phase), lift
     and tilt toward the mouse on hover, a wiggle + pop when it triggers, a sheen on rare ones."""
@@ -372,7 +391,7 @@ class GadgetCard:
         D.icon(s, self.gid, (fr.centerx, fr.y + 14 + isz // 2 + 2), isz)
         name = t("g." + self.gid) if self.gid in KC.GADGET_BY_ID else self.gid
         size = 18 if w >= 100 else 15
-        lines = fonts.wrap(name, size, fr.w - 10)[:2]
+        size, lines = card_name_lines(name, size, fr.w - 10)
         lh = fonts.line_height(size)
         y = fr.bottom - 6 - lh * len(lines)
         for ln in lines:
