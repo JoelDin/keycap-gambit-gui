@@ -102,8 +102,9 @@ class Audio:
         self._render_proc = None
         self.keys = KeyPlayer(self)
         if self.ok:
-            threading.Thread(target=self._load_bank, daemon=True).start()
-            threading.Thread(target=self._load_music, args=(render_music,), daemon=True).start()
+            from .web import spawn                  # (in a web page there are no threads: it runs now)
+            spawn(self._load_bank)
+            spawn(self._load_music, render_music)
         else:
             self.ready_sfx.set()
             self.ready_music.set()
@@ -399,7 +400,8 @@ class KeyPlayer:
             if want[0] is None or want in self.packs or want[0] in self.errors or self._building is not None:
                 return
             self._building = want
-        threading.Thread(target=self._build, args=(want,), daemon=True).start()
+        from .web import spawn
+        spawn(self._build, want)
 
     def _build(self, key: tuple) -> None:
         pid, tone = key

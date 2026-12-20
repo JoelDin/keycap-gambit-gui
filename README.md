@@ -19,7 +19,15 @@ beat eight bosses. Then go learn to type properly in the school, or just type fo
 
 </div>
 
-**Download and play** (no Python needed):
+**Play it right now in your browser** (nothing to install):
+
+<p align="center">
+<a href="https://joeldin.github.io/keycap-gambit-gui/"><img src="https://img.shields.io/badge/▶%20Play%20in%20your%20browser-e8b04b?style=for-the-badge&labelColor=130f1c&logo=googlechrome&logoColor=e8b04b" alt="Play in your browser" height="44"></a>
+</p>
+
+<sub>Works in Chrome, Edge, Firefox and Safari on any computer. Your progress stays in the browser. For the full effects (OpenGL shaders) download it below.</sub>
+
+**Or download and play** (no Python needed):
 
 <p align="center">
 <a href="https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-windows-x64.zip"><img src="https://img.shields.io/badge/Windows-e8b04b?style=for-the-badge&labelColor=130f1c" alt="Windows"></a>

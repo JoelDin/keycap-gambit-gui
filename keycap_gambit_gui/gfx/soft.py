@@ -7,6 +7,8 @@ canvas, a vignette, shake and flash (no misregistration, grain or CRT: those nee
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pygame
 
@@ -33,6 +35,9 @@ class SoftRenderer:
         self._scaled = None
         self._half = None
         self.last_ms = 0.0
+        # In a web page (WebAssembly, no SIMD) every full-screen alpha blend costs ~8 ms. There the
+        # game draws straight onto the screen over the background (vignette baked into it): see begin().
+        self.direct = sys.platform == "emscripten" and not headless
         self._alloc()
 
     # ------------------------------------------------------------ resources
@@ -119,20 +124,37 @@ class SoftRenderer:
         if self._bg is None or self._bg.get_size() != self.size:
             self._bg = pygame.Surface(self.size)
         pygame.transform.scale(self._half, self.size, self._bg)
+        if self.direct:
+            self._bg.blit(self._vig, (0, 0))       # once per background refresh, not every frame
         return self._bg
 
     # ------------------------------------------------------------ frame
+    def _refresh_bg(self, frame: Frame, dt: float) -> None:
+        self._bg_age += dt
+        if self._bg is None or self._bg_age >= (0.05 if self.quality == "high" else 0.1):
+            self._bg = self._marble(frame)
+            self._bg_age = 0.0
+
+    def begin(self, frame: Frame, dt: float = 1 / 60) -> pygame.Surface:
+        """Direct mode only: the screen with the background already on it, to draw the frame into."""
+        screen = pygame.display.get_surface()
+        if screen.get_size() != self.size:
+            self.resize(*screen.get_size())
+        self._refresh_bg(frame, dt)
+        screen.blit(self._bg, (0, 0))
+        return screen
+
     def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, dt: float = 1 / 60,
                 sync: bool = False) -> None:
         screen = self.target if self.headless else pygame.display.get_surface()
         if screen is None:
             return
+        if self.direct and ui is screen:          # drawn in place by begin() + the scenes
+            self._finish(screen, frame, flip)
+            return
         if screen.get_size() != self.size:
             self.resize(*screen.get_size())
-        self._bg_age += dt
-        if self._bg is None or self._bg_age >= (0.05 if self.quality == "high" else 0.1):
-            self._bg = self._marble(frame)
-            self._bg_age = 0.0
+        self._refresh_bg(frame, dt)
         screen.blit(self._bg, (0, 0))
         cr = self.canvas
         scale = cr.width / C.W
@@ -160,6 +182,20 @@ class SoftRenderer:
         if flip and not self.headless:
             pygame.display.flip()
 
+    def _finish(self, screen: pygame.Surface, frame: Frame, flip: bool) -> None:
+        sx, sy = frame.shake
+        if sx or sy:                               # screen shake: a cheap in-place shift of the frame
+            screen.scroll(int(round(sx)), int(round(sy)))
+        if frame.flash > 0.01:
+            self._flash.fill(tuple(int(c * 255) for c in frame.flash_color))
+            self._flash.set_alpha(int(255 * min(1.0, frame.flash)))
+            screen.blit(self._flash, (0, 0))
+        if self.capture_next:
+            self.capture_next = False
+            self.last_capture = screen.copy()
+        if flip:
+            pygame.display.flip()
+
     def snapshot(self) -> pygame.Surface:
         if self.headless and self.target is not None:
             return self.target.copy()
@@ -174,7 +210,8 @@ class SoftRenderer:
 
 
 def open_window(size: tuple, title: str) -> SoftRenderer:
-    pygame.display.set_mode(size, pygame.RESIZABLE)
+    # in a web page the canvas stays 1280x720 and the page scales it (RESIZABLE would follow the tab)
+    pygame.display.set_mode(size, 0 if sys.platform == "emscripten" else pygame.RESIZABLE)
     pygame.display.set_caption(title)
     return SoftRenderer(pygame.display.get_surface().get_size(), headless=False)
 

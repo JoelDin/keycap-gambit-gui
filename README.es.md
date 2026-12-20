@@ -19,7 +19,15 @@ absurdos y vence a ocho jefes. Luego aprende a escribir bien en la escuela, o es
 
 </div>
 
-**Descárgalo y juega** (no hace falta Python):
+**Juega ahora mismo en el navegador** (sin instalar nada):
+
+<p align="center">
+<a href="https://joeldin.github.io/keycap-gambit-gui/"><img src="https://img.shields.io/badge/▶%20Jugar%20en%20el%20navegador-e8b04b?style=for-the-badge&labelColor=130f1c&logo=googlechrome&logoColor=e8b04b" alt="Jugar en el navegador" height="44"></a>
+</p>
+
+<sub>Funciona en Chrome, Edge, Firefox y Safari en cualquier ordenador. Tu progreso se guarda en el navegador. Para todos los efectos (shaders OpenGL), descárgalo aquí abajo.</sub>
+
+**O descárgalo y juega** (no hace falta Python):
 
 <p align="center">
 <a href="https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-windows-x64.zip"><img src="https://img.shields.io/badge/Windows-e8b04b?style=for-the-badge&labelColor=130f1c" alt="Windows"></a>

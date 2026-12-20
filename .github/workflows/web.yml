@@ -1,0 +1,47 @@
+name: web
+
+# The browser version (WebAssembly via pygbag), tested in a headless Chrome and published on
+# GitHub Pages: https://joeldin.github.io/keycap-gambit-gui/
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install . pygbag==0.9.3 playwright
+          python -m playwright install --with-deps chromium
+      - name: Build
+        run: python tools/build_web.py
+      - name: Play it in a headless Chrome
+        run: python tools/web_smoke.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build-web/keycapgambit/build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

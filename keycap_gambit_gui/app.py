@@ -146,7 +146,18 @@ class App:
         self.headless = headless
         A.init_mixer()
         pygame.init()
+        from . import web
+        from keycap_gambit.save import data_path
+        web.restore_save(data_path())
         self.save = Save()
+        web.trace("save loaded")
+        if web.WEB:                                # in a web page: mirror every save to localStorage
+            _write = self.save.write
+
+            def _write_and_keep(_w=_write, _s=self.save):
+                _w()
+                web.persist_save(_s.path)
+            self.save.write = _write_and_keep
         try:
             from .savefix import sanitize
             repaired = sanitize(self.save)
@@ -156,6 +167,7 @@ class App:
             log_error("save sanitize")
             if strict():
                 raise
+        web.trace("save checked")
         gui = self.save.data.get("gui")
         if not isinstance(gui, dict):
             gui = {}
@@ -164,10 +176,12 @@ class App:
         self.save["gui"] = gui
         if args.lang:
             self.save["ui_lang"] = args.lang
-        set_lang(self.save["ui_lang"] or system_lang())
+        bl = web.browser_lang()
+        set_lang(self.save["ui_lang"] or (bl if bl in UI_LANGS else None) or system_lang())
         if args.unlock_all:
             self.save["unlocked"] = [k.id for k in KC.KEYBOARDS]
 
+        web.trace("language set")
         # ---------------------------------------------------------- window / renderer
         self.fullscreen = False
         self.focused = True
@@ -195,6 +209,7 @@ class App:
                 gui["gl_probe"] = "pending"
                 self.save.write()
             pygame.display.set_icon(_window_icon())
+            web.trace("icon drawn")
             self.renderer = gfx.create(self._initial_window_size(), headless=False, prefer=prefer,
                                        title="Keycap Gambit", icon=_window_icon())
             if self.renderer.kind == "gl":
@@ -203,14 +218,20 @@ class App:
             elif gui.get("gl_probe") == "pending":
                 gui["gl_probe"] = None
                 self.save.write()
-            self._set_min_size()
-            want_full = gui["fullscreen"] if args.fullscreen is None else args.fullscreen
-            if want_full:
-                self._apply_fullscreen(True)
+            web.trace("window open")
+            if not web.WEB:                    # a web page has no window to size or make fullscreen
+                self._set_min_size()
+                want_full = gui["fullscreen"] if args.fullscreen is None else args.fullscreen
+                if want_full:
+                    self._apply_fullscreen(True)
             pygame.key.set_repeat(380, 38)
+            web.trace("key repeat set")
             pygame.key.start_text_input()
+            web.trace("text input on")
         self.renderer.set_quality(gui["fx_quality"])
         self.canvas = pygame.Surface(C.SIZE, pygame.SRCALPHA)
+        self.draws_direct = False
+        web.trace("renderer ready")
 
         # ---------------------------------------------------------- systems
         self.audio = A.Audio(enabled=self.save["sound"] and not args.mute, sfx_vol=self.save["sfx_vol"],
@@ -219,6 +240,7 @@ class App:
         self.fx = gfx.FX()
         self.fx.shake_scale = 1.0 if gui["shake"] else 0.0
         self.palette = gfx.PaletteBlend("boot")
+        web.trace("audio ready")
         self.frame = gfx.Frame()
         self.run = None
         self.scene = None
@@ -243,6 +265,7 @@ class App:
 
         from .ui import fonts
         fonts.prewarm()                       # once per process: no glyph hitch on first frames
+        web.trace("fonts ready")
         from . import scenes
         start = scenes.first_scene(self, args.debug_scene)
         self._activate(start, first=True)
@@ -451,6 +474,8 @@ class App:
 
     # ================================================================ window
     def _initial_window_size(self) -> tuple:
+        if sys.platform == "emscripten":
+            return C.SIZE                  # a web page: the canvas is 1280x720 and the page scales it
         try:
             dw, dh = pygame.display.get_desktop_sizes()[0]
         except (pygame.error, IndexError):
@@ -461,6 +486,8 @@ class App:
 
     @staticmethod
     def _window():
+        if sys.platform == "emscripten":
+            return None
         try:
             return pygame.Window.from_display_module()
         except Exception:
@@ -674,11 +701,20 @@ class App:
         t1 = time.perf_counter()
         if self.minimized and not self.headless:
             return                                   # nothing to show: skip draw and present
-        surf = self.canvas
-        surf.fill((0, 0, 0, 0))
-        if self.scene is not None:
+        self.draws_direct = getattr(self.renderer, "direct", False) and self.renderer.size == C.SIZE
+        first = 0
+        if self.draws_direct:
+            # web page: draw straight onto the screen. An overlay holding a fresh cached backdrop
+            # repaints everything below it, so the scene and lower overlays are not drawn at all.
+            fresh = [i for i, o in enumerate(self.overlays) if o.backdrop_fresh()]
+            first = fresh[-1] if fresh else 0
+            surf = self.renderer.begin(self.frame, dt) if not fresh else pygame.display.get_surface()
+        else:
+            surf = self.canvas
+            surf.fill((0, 0, 0, 0))
+        if self.scene is not None and not (self.draws_direct and fresh):
             self.scene.draw(surf)
-        for o in self.overlays:
+        for o in self.overlays[first:]:
             o.draw(surf)
         if self.transition is not None:
             self.transition.draw(surf)
@@ -811,6 +847,35 @@ class App:
             D.panel(surf, r, fill=face, shadow=5, radius=5, ticket=True, highlight=False)
             fonts.draw(surf, t.text, r.center, 26, ink, "ui", "center")
             y -= h + 14
+
+    async def main_loop_async(self) -> int:
+        """The browser's main loop: one frame, then hand control back to the page."""
+        import asyncio
+
+        from . import web
+        n, acc = 0, 0.0
+        prof = web.profiler()                            # page URL ending in #profile: where frames go
+        try:
+            while self.running:
+                dt = self.clock.tick() / 1000.0          # the page paces the frames (requestAnimationFrame)
+                if prof is not None:
+                    prof.frame(self.frames)
+                self.step(min(dt, 1 / 20), dt)
+                n, acc = n + 1, acc + dt
+                if acc >= 3.0:
+                    pf = self.perf
+                    web.trace(f"{n / acc:.0f} fps · {type(self.top).__name__ if self.top else '-'} · update "
+                              f"{pf['update']:.1f} draw {pf['draw']:.1f} present {pf['present']:.1f} ms")
+                    n, acc = 0, 0.0
+                await asyncio.sleep(0)
+        except Exception:
+            log_error("main loop")
+            try:
+                self._save_on_exit()
+            except Exception:
+                pass
+            raise
+        return 0
 
     def main_loop(self) -> int:
         """Run until quit. (Not called ``run``: ``app.run`` is the engine Run.)"""

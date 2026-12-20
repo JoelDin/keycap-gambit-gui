@@ -40,6 +40,14 @@ def veil(surf: pygame.Surface, color=C.INK, alpha: int = 160, rect=None) -> None
     r = pygame.Rect(rect) if rect is not None else surf.get_rect()
     if r.w <= 0 or r.h <= 0 or alpha <= 0:
         return
+    if not surf.get_flags() & pygame.SRCALPHA or surf is pygame.display.get_surface():
+        # an opaque target (the web build draws straight onto the screen): the same blend as two
+        # plain fills, dst * (1 - a) + color * a, far cheaper than an alpha blit in WebAssembly
+        a = max(0, min(255, int(alpha)))
+        k = 255 - a
+        surf.fill((k, k, k), r, special_flags=pygame.BLEND_RGB_MULT)
+        surf.fill(tuple(c * a // 255 for c in color[:3]), r, special_flags=pygame.BLEND_RGB_ADD)
+        return
     key = (r.size, tuple(color[:3]))
     v = _VEILS.get(key)
     if v is None:

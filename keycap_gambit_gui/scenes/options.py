@@ -11,6 +11,8 @@ The language re-labels everything live. Desktop settings go through ``app.set_gu
 
 from __future__ import annotations
 
+import sys
+
 import pygame
 
 from keycap_gambit import words as W
@@ -24,14 +26,16 @@ from .base import Overlay
 from .workshop import Dial, dial_rects, draw_dial, draw_hints
 
 GAME = ["ui_lang", "typing_lang", "sound", "sfx_vol", "music_vol", "music_in_game", "error_sound"]
-WINDOW = ["fullscreen", "shaders", "fx_quality", "crt", "shake"]
+# a web page has no window to make fullscreen (F11 does that) and no OpenGL shaders
+WINDOW = (["fx_quality", "crt", "shake"] if sys.platform == "emscripten"
+          else ["fullscreen", "shaders", "fx_quality", "crt", "shake"])
 LAYOUT = [("sec", "game")] + GAME + [("sec", "window")] + WINDOW
 ITEMS = GAME + WINDOW
 KIND = {"ui_lang": "choice", "typing_lang": "choice", "fx_quality": "choice", "sfx_vol": "fader",
         "music_vol": "fader"}
 FX_LEVELS = ["high", "low"]
 
-PANEL = pygame.Rect(0, 0, 820, 668)
+PANEL = pygame.Rect(0, 0, 820, 668 - 42 * (5 - len(WINDOW)))
 PANEL.center = (640, 348)
 ROW_H, SEC_H = 38, 34
 

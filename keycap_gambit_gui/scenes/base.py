@@ -95,5 +95,20 @@ class Overlay(Scene):
         if self in ovs and ovs.index(self) > 0:
             a = max(a, 217)
         a = int(a * min(1.0, self.age / 0.15))
+        direct = getattr(self.app, "draws_direct", False)
+        if direct and self.backdrop_fresh():
+            surf.blit(self._bd[0], (0, 0))             # web: the veiled frame below, cached
+            if self._bd[1] != a:                       # veil changed (a sub-panel): redo it next frame
+                self._bd = None
+            return
         if a > 0:
             D.veil(surf, C.INK, a)
+        if direct and self.age >= 0.15:
+            # In a web page a full-screen veil costs ~12 ms: keep the veiled result and reuse it
+            # for half a second (what is below is paused and mostly hidden anyway).
+            self._bd = (surf.copy(), a, self.app.time)
+
+    def backdrop_fresh(self) -> bool:
+        """Web only: a cached veiled backdrop is usable (the App then skips drawing what is below)."""
+        bd = getattr(self, "_bd", None)
+        return bd is not None and not self.covered and self.app.time - bd[2] < 0.5

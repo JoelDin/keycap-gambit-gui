@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 
 import pygame
 
@@ -21,7 +22,9 @@ from ..ui.widgets import Menu, Row
 from .base import Scene
 
 MAIN = ("play", "learn", "free", "kb")
-MORE = ("howto", "stats", "options", "quit")
+# a web page cannot be quit (the tab is closed instead): no Quit button there
+MORE = ("howto", "stats", "options") if sys.platform == "emscripten" else ("howto", "stats", "options", "quit")
+LAST = MORE[-1]                     # Esc from the main column jumps here (Quit on desktop)
 ICONS = {"continue": "continue", "play": "play", "learn": "learn", "free": "free", "kb": "kb",
          "howto": "howto", "stats": "stats", "options": "options", "quit": "quit"}
 
@@ -147,7 +150,7 @@ class MenuScene(Scene):
                 audio.play("select")
             elif key == "ESC":
                 self.focus = "more"
-                self.more.select("quit")
+                self.more.select(LAST)
                 audio.play("select")
             else:
                 act = self.main.handle_key(key)
@@ -164,8 +167,8 @@ class MenuScene(Scene):
             elif key == "ESC":
                 if self.more.selected == "quit":
                     self.open("quit")
-                else:
-                    self.more.select("quit")
+                elif self.more.selected != LAST:
+                    self.more.select(LAST)
                     audio.play("select")
             else:
                 act = self.more.handle_key(key)
