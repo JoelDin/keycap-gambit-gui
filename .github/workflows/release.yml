@@ -20,7 +20,7 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, label: Windows x64 }
-          - { os: macos-14, label: macOS Apple Silicon }
+          - { os: macos-latest, label: macOS Apple Silicon }
           - { os: macos-15-intel, label: macOS Intel }
           - { os: ubuntu-22.04, label: Linux x64 }
     steps:
