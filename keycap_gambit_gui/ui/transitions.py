@@ -54,6 +54,11 @@ class Transition:
         pass
 
 
+GRAVITY = 3000.0        # px/s² of the falling caps (times each cap's own factor)
+LIFT = 160.0            # small hop before the fall
+REVEAL_STAGGER = 0.6
+
+
 class KeyWipe(Transition):
     kind = "keys"
     cover_time = 0.50
@@ -78,6 +83,13 @@ class KeyWipe(Transition):
                 spin = rng.uniform(-40, 40)
                 self.caps.append([x, y, delay, face, legend, spin, rng.uniform(0.8, 1.25)])
         self.sprites = {}
+        # the reveal lasts until the last cap has fallen off screen (no hard pop at the end)
+        exits = []
+        for _x, y, delay, _f, _l, _s, g in self.caps:
+            a, b, c = GRAVITY * g, -LIFT, -(C.H + 10 - y)
+            p_exit = (-b + math.sqrt(b * b - 4 * a * c)) / (2 * a)
+            exits.append(delay * REVEAL_STAGGER + p_exit)
+        self.reveal_time = max(exits) + 0.02
 
     def _sprite(self, face, legend):
         key = (face, legend)
@@ -95,7 +107,7 @@ class KeyWipe(Transition):
             if self.phase == "cover":
                 seated = (self.t - delay * (self.cover_time - land) / 0.3) / land >= 1.0
             else:
-                seated = self.t - delay * 0.9 <= 0
+                seated = self.t - delay * REVEAL_STAGGER <= 0
             if seated:
                 surf.fill(C.INK, (x, y, CAP, CAP))
         for x, y, delay, face, legend, spin, g in self.caps:
@@ -107,11 +119,11 @@ class KeyWipe(Transition):
                 yy = y - (1 - ease("out_back", min(1.0, p))) * (C.H * 0.6 + y * 0.2)
                 surf.blit(img, (x, int(yy)))
             elif self.phase == "reveal":
-                p = self.t - delay * 0.9
+                p = self.t - delay * REVEAL_STAGGER
                 if p <= 0:
                     surf.blit(img, (x, y))
                     continue
-                yy = y + 2200 * g * p * p - 140 * p
+                yy = y + GRAVITY * g * p * p - LIFT * p
                 if yy > C.H + 10:
                     continue
                 ang = spin * p * 3

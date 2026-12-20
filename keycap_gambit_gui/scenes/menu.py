@@ -10,6 +10,7 @@ import pygame
 
 from .. import __version__
 from .. import config as C
+from ..app import log_error, strict
 from ..i18n import t, tg
 from ..ui import draw as D
 from ..ui import fonts
@@ -42,8 +43,15 @@ class MenuScene(Scene):
                          (56, top), width=486, item_h=item_h, gap=gap, audio=app.audio, align="left", size=30,
                          nudge=14, wrap=False)
         row_y = top + n * (item_h + gap) + 14
-        self.more = Row([(i, self.label(i)) for i in MORE], (56, row_y), width=114, item_h=44, gap=10,
-                        audio=app.audio, size=22, face=C.shade(C.CREAM, 0.9), wrap=True)
+        widths = [max(96, fonts.measure(self.label(i), 22, "ui")[0] + 28) for i in MORE]
+        gap_more = 10
+        spare = 486 - sum(widths) - gap_more * (len(MORE) - 1)
+        if spare > 0:                                # share what is left so the row spans the column
+            widths = [w + spare // len(MORE) for w in widths]
+        size_more = 22 if spare >= 0 else max(16, int(22 * (486 - gap_more * 3) / (486 - gap_more * 3 - spare)))
+        self.more = Row([(i, self.label(i), {"w": w}) for i, w in zip(MORE, widths)], (56, row_y), width=114,
+                        item_h=44, gap=gap_more, audio=app.audio, size=size_more, face=C.shade(C.CREAM, 0.9),
+                        wrap=True)
         self.more.focused = False
         self.focus = "main"
         if select in self.main_ids:
@@ -82,7 +90,7 @@ class MenuScene(Scene):
                 return f"Ante {r.get('ante', 1)} · {t('kb.' + r.get('keyboard', 'office'))} · ${r.get('money', 0)}"
             if item == "play":
                 best = save["stats"].get("best_ante", 0)
-                return t("home.best_ante", ante=best) if best else t("home.new_game")
+                return t("home.best_ante", ante=best) if best else tg("gui.table_open")
             if item == "learn":
                 from keycap_gambit import trainer as TR
                 from keycap_gambit.practice import lesson_unlocked
@@ -99,6 +107,9 @@ class MenuScene(Scene):
                 from keycap_gambit.workshop import keyboard_summary
                 return keyboard_summary(app)
         except Exception:
+            if strict():
+                raise
+            log_error(f"menu status {item}")
             return ""
         return ""
 
@@ -249,8 +260,12 @@ class MenuScene(Scene):
 
     def draw(self, surf):
         self.logo.draw(surf)
-        D.sticker(surf, pygame.Rect(398, 104, 172, 42), fill=C.SIGNAL, angle=7 + math.sin(self.age * 1.7) * 1.2,
-                  text=tg("gui.sticker"), size=20, color=C.CREAM, shadow=3)
+        st = tg("gui.sticker")
+        sw, sh = D.sticker_size(st, 20, 200, pad=(12, 8))
+        sr = pygame.Rect(0, 0, sw, sh)
+        sr.center = (488, 125)
+        D.sticker(surf, sr, fill=C.SIGNAL, angle=7 + math.sin(self.age * 1.7) * 1.2, text=st, size=20,
+                  color=C.CREAM, shadow=3)
         fonts.draw(surf, tg("gui.tagline"), (58, 168), 24, C.SMOKE, "ui")
         self.main.draw(surf)
         self.more.draw(surf)
@@ -263,7 +278,7 @@ class MenuScene(Scene):
         D.hint_row(surf, (56, C.H - 16), items, size=20, anchor="bottomleft")
         gfx = "OpenGL" if self.app.renderer.kind == "gl" else "soft"
         snd = "♪" if self.app.audio.active else "♪ —"
-        fonts.draw(surf, f"v{__version__} · {gfx} · {snd}", (C.W - 14, C.H - 8), 18, C.SMOKE, "ui",
+        fonts.draw(surf, f"v{__version__} · {gfx} · {snd}", (C.W - 14, C.H - 8), 18, C.HINT, "ui",
                    "bottomright")
 
     def _draw_card(self, surf):
@@ -309,7 +324,14 @@ class MenuScene(Scene):
         k = ease("out_back", (self.age - 0.6) / 0.5)
         if k <= 0:
             return
-        r = pygame.Rect(0, 0, 268, 106)
-        r.center = (1060, 304 + int((1 - k) * 30))
-        D.sticker(surf, r, fill=C.BRASS, angle=4 + math.sin(self.age * 1.1) * 0.8, text=t("home.tip_new"), size=20,
+        # on the desk between the card and the keyboard, never over the card's text
+        text = t("home.tip_new")
+        size = 19
+        w, h = D.sticker_size(text, size, 480, pad=(14, 8))
+        while h > 86 and size > 14:
+            size -= 1
+            w, h = D.sticker_size(text, size, 480, pad=(14, 8))
+        r = pygame.Rect(0, 0, w, h)
+        r.center = (842, 369 + int((1 - k) * 30))
+        D.sticker(surf, r, fill=C.BRASS, angle=-2 + math.sin(self.age * 1.1) * 0.6, text=text, size=size,
                   color=C.INK, shadow=4)

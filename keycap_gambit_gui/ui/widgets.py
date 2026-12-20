@@ -142,13 +142,16 @@ class Menu(_Sounds):
     def set_items(self, items) -> None:
         self.buttons, self.ids = [], []
         x, y = self.pos
+        cx = x
         for n, it in enumerate(items):
             iid, label = it[0], it[1]
             opts = it[2] if len(it) > 2 else {}
             if self.axis == "y":
                 rect = pygame.Rect(x, y + n * (self.item_h + self.gap), self.width, self.item_h)
-            else:
-                rect = pygame.Rect(x + n * (self.width + self.gap), y, self.width, self.item_h)
+            else:                                    # opts["w"]: this item's own width
+                w = int(opts.get("w", self.width))
+                rect = pygame.Rect(cx, y, w, self.item_h)
+                cx += w + self.gap
             b = Button(rect, label, iid, icon=opts.get("icon"), sub=opts.get("sub"), face=opts.get("face", self.face),
                        hot_face=opts.get("hot_face", self.hot_face), size=opts.get("size", self.size),
                        kind=self.kind, align=opts.get("align", self.align), enabled=opts.get("enabled", True),
@@ -211,6 +214,7 @@ class Menu(_Sounds):
             act = b.handle_mouse(kind, pos, button)
             if act is not None:
                 self.index = n
+                self.sound("confirm")
                 return act
         return None
 
@@ -235,7 +239,7 @@ class Menu(_Sounds):
 
 
 class Row(Menu):
-    """A horizontal Menu (LEFT / RIGHT). ``width`` is each item's width."""
+    """A horizontal Menu (LEFT / RIGHT). ``width`` is each item's width (or per item: ``{"w": px}``)."""
 
     axis = "x"
 

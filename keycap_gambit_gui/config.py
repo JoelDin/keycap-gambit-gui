@@ -100,3 +100,6 @@ def shade(c: tuple, f: float) -> tuple:
 
 def luma(c: tuple) -> float:
     return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255.0
+
+
+HINT = mix(SMOKE, CREAM, 0.35)   # key hints / footers: readable in the vignetted corners

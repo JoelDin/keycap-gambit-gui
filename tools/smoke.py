@@ -23,6 +23,7 @@ sys.path.insert(0, ROOT)
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 os.environ.setdefault("KG_NO_MUSIC_RENDER", "1")
+os.environ.setdefault("KG_GUI_STRICT", "1")          # errors a player would only see in the log fail here
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 _TMP = tempfile.mkdtemp(prefix="kg-smoke-")
 os.environ["KG_SAVE"] = os.path.join(_TMP, "save.json")
@@ -33,11 +34,13 @@ KEYS = [("K_DOWN", 81), ("K_UP", 82), ("K_LEFT", 80), ("K_RIGHT", 79), ("K_RETUR
         ("K_TAB", 43), ("K_BACKSPACE", 42), ("K_SPACE", 44)]
 
 
-def drive(app, frames: int, rng: random.Random, *, scripted=(), escape_every=0) -> float:
+def drive(app, frames: int, rng: random.Random, *, scripted=(), escape_every=0, label="") -> float:
     """Step the app with scripted then random input; returns the average ms per frame."""
     script = dict(scripted)
     total = 0.0
     for f in range(1, frames + 1):
+        if f % 100 == 0:
+            print(f"    … {label} frame {f}/{frames} ({total / f * 1000:.1f} ms/frame)", flush=True)
         evs = script.get(f)
         if evs is None and f > max(script, default=0) + 10 and rng.random() < 0.08:
             evs = [rng.choice(KEYS + [("text", None), ("mouse", None)])]
@@ -72,6 +75,10 @@ def drive(app, frames: int, rng: random.Random, *, scripted=(), escape_every=0) 
     return total / frames * 1000
 
 
+def report(kind, name, ms, last) -> None:
+    print(f"  ok  {kind:4} {name:18} {ms:6.2f} ms/frame   (ended in {last})", flush=True)
+
+
 def run_one(renderer: str, frames: int, scene_names: list, seed: int) -> list:
     from keycap_gambit_gui.app import App
     from keycap_gambit_gui import scenes
@@ -84,8 +91,10 @@ def run_one(renderer: str, frames: int, scene_names: list, seed: int) -> list:
     rng = random.Random(seed)
     enter = [("K_RETURN", 40)]
     # boot -> skip -> language pick -> English -> menu
-    ms = drive(app, 200, rng, scripted={20: enter, 80: enter, 150: [("K_RIGHT", 79)], 160: enter})
+    ms = drive(app, 200, rng, scripted={20: enter, 80: enter, 150: [("K_RIGHT", 79)], 160: enter},
+               label="first launch")
     results.append((kind, "first launch", ms, type(app.scene).__name__))
+    report(*results[-1])
     app.close()
     for name in scene_names:
         if name not in scenes.debug_scenes():
@@ -95,11 +104,12 @@ def run_one(renderer: str, frames: int, scene_names: list, seed: int) -> list:
                                 debug_scene=name, fullscreen=False)
         app = App(ns, headless=True, size=rng.choice([(1280, 720), (1024, 768), (1920, 1080), (800, 600)]),
                   prefer=renderer)
-        ms = drive(app, frames, rng, escape_every=97)
+        ms = drive(app, frames, rng, escape_every=97, label=name)
         app.handle_event(pygame.event.Event(pygame.VIDEORESIZE, w=900, h=700, size=(900, 700)))
-        ms2 = drive(app, 30, rng)
+        ms2 = drive(app, 30, rng, label=name)
         app.quit()
         results.append((app.renderer.kind, name, (ms * frames + ms2 * 30) / (frames + 30), type(app.scene).__name__))
+        report(*results[-1])
         app.close()
     return results
 
@@ -121,8 +131,9 @@ def main(argv=None) -> int:
         # machine without a GPU (macOS runners) can block forever inside the driver
         ok = True
         for r in ("soft", "auto"):
+            frames = args.frames if r == "soft" else max(60, args.frames // 3)   # GL may be slow on CI
             cmd = [sys.executable, "-u", os.path.abspath(__file__), "--renderer", r,
-                   "--frames", str(args.frames), "--seed", str(args.seed)]
+                   "--frames", str(frames), "--seed", str(args.seed)]
             if args.scenes:
                 cmd += ["--scenes", args.scenes]
             try:
@@ -140,10 +151,9 @@ def main(argv=None) -> int:
     renderers = [args.renderer]
     ok = True
     for r in renderers:
-        print(f"== renderer {r}")
+        print(f"== renderer {r}", flush=True)
         try:
-            for kind, name, ms, last in run_one(r, args.frames, names, args.seed):
-                print(f"  ok  {kind:4} {name:18} {ms:6.2f} ms/frame   (ended in {last})")
+            run_one(r, args.frames, names, args.seed)
         except Exception:
             traceback.print_exc()
             ok = False

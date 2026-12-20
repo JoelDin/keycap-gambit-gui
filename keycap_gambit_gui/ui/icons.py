@@ -610,9 +610,11 @@ def icon(surf: pygame.Surface, name: str, center: tuple, size: int, color: tuple
     img = icon_surface(name, size, color, outline, shadow)
     if angle:
         img = pygame.transform.rotozoom(img, angle, 1.0)
-    if alpha < 255:
-        img = img.copy()
-        img.set_alpha(alpha)
     r = img.get_rect(center=(int(center[0]), int(center[1])))
-    surf.blit(img, r)
+    if alpha < 255:
+        img.set_alpha(max(0, int(alpha)))
+        surf.blit(img, r)
+        img.set_alpha(255)
+    else:
+        surf.blit(img, r)
     return r

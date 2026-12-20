@@ -27,7 +27,7 @@ def _log(msg: str) -> None:
         print("[gfx]", msg, file=sys.stderr)
 
 
-def create(size: tuple, *, headless: bool = False, prefer: str = "auto", title: str = "Keycap Gambit"):
+def create(size: tuple, *, headless: bool = False, prefer: str = "auto", title: str = "Keycap Gambit", icon=None):
     """Open a renderer. ``prefer``: "auto" (GL, else soft), "gl" (same) or "soft"."""
     from . import soft
     if prefer != "soft":
@@ -42,6 +42,8 @@ def create(size: tuple, *, headless: bool = False, prefer: str = "auto", title: 
                 try:
                     pygame.display.quit()
                     pygame.display.init()
+                    if icon is not None:
+                        pygame.display.set_icon(icon)
                 except pygame.error:
                     pass
     if headless:
@@ -51,4 +53,10 @@ def create(size: tuple, *, headless: bool = False, prefer: str = "auto", title: 
             except pygame.error:
                 pass
         return soft.open_headless(size)
-    return soft.open_window(size, title)
+    r = soft.open_window(size, title)
+    if icon is not None:
+        try:
+            pygame.display.set_icon(icon)
+        except pygame.error:
+            pass
+    return r

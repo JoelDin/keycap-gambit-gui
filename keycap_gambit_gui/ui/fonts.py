@@ -217,6 +217,15 @@ def _render_plain(text: str, size: int, color: tuple, kind: str) -> pygame.Surfa
     return out
 
 
+_cache_bytes = [0]
+_CACHE_BYTES = 48 * 1024 * 1024
+_sizes: dict = {}
+
+
+def _nbytes(surf: pygame.Surface) -> int:
+    return surf.get_width() * surf.get_height() * 4 + 64
+
+
 def _get_cached(key, make):
     s = _cache.get(key)
     if s is not None:
@@ -224,9 +233,42 @@ def _get_cached(key, make):
         return s
     s = make()
     _cache[key] = s
-    if len(_cache) > _CACHE_MAX:
-        _cache.popitem(last=False)
+    _cache_bytes[0] += _nbytes(s)
+    while _cache_bytes[0] > _CACHE_BYTES or len(_cache) > _CACHE_MAX:
+        _k, old = _cache.popitem(last=False)
+        _cache_bytes[0] -= _nbytes(old)
+        if not _cache:
+            break
     return s
+
+
+def _measure(text: str, size: int, kind: str) -> tuple:
+    """Size of the rendered text, computed with Font.size() per run (no rendering)."""
+    from . import symbols
+    main = get(kind, size)
+    if not text:
+        return (1, main.get_height())
+    runs = _runs(text, kind, size)
+    if len(runs) == 1 and runs[0][0] == kind:
+        w, h = main.size(text)
+        return (max(1, w), h)
+    ascent = main.get_ascent()
+    height = main.get_height()
+    width = 0
+    for src, part in runs:
+        if isinstance(src, tuple) and src[0] == "sym":
+            key = ("sym", src[1], size, kind)
+            wh = _sizes.get(key)
+            if wh is None:
+                wh = _sizes[key] = symbols.render(src[1], size, (255, 255, 255), main).get_size()
+            width += wh[0]
+            height = max(height, wh[1])
+        else:
+            f = _sys_font(src[1], size) if isinstance(src, tuple) else get(src, size)
+            w, h = f.size(part)
+            width += w
+            height = max(height, ascent - f.get_ascent() + h)
+    return (max(1, width), height)
 
 
 def text(s: str, size: int, color: tuple = C.CREAM, kind: str = "ui") -> pygame.Surface:
@@ -277,8 +319,14 @@ def text_outline(s: str, size: int, color: tuple = C.CREAM, outline: tuple = C.I
 
 
 def measure(s: str, size: int, kind: str = "ui") -> tuple:
-    """(width, height) the text takes."""
-    return text(s, size, (255, 255, 255), kind).get_size()
+    """(width, height) the text takes (cheap: no surface is rendered)."""
+    key = (s, int(size), kind)
+    m = _sizes.get(key)
+    if m is None:
+        if len(_sizes) > 20000:
+            _sizes.clear()
+        m = _sizes[key] = _measure(s, int(size), kind)
+    return m
 
 
 def line_height(size: int, kind: str = "ui") -> int:
@@ -331,9 +379,11 @@ def draw(surf: pygame.Surface, s: str, pos: tuple, size: int, color: tuple = C.C
     r = img.get_rect()
     setattr(r, anchor, (int(pos[0]), int(pos[1])))
     if alpha < 255:
-        img = img.copy()
-        img.set_alpha(alpha)
-    surf.blit(img, r)
+        img.set_alpha(max(0, int(alpha)))
+        surf.blit(img, r)
+        img.set_alpha(255)
+    else:
+        surf.blit(img, r)
     return r
 
 
@@ -364,13 +414,17 @@ def draw_cap(surf: pygame.Surface, s: str, x: float, cy: float, size: int, color
         x = x - img.get_width() / 2
     elif align == "right":
         x = x - img.get_width()
-    if alpha < 255:
-        img = img.copy()
-        img.set_alpha(alpha)
     r = pygame.Rect(int(x), y, img.get_width(), img.get_height())
-    surf.blit(img, r)
+    if alpha < 255:
+        img.set_alpha(max(0, int(alpha)))
+        surf.blit(img, r)
+        img.set_alpha(255)
+    else:
+        surf.blit(img, r)
     return r
 
 
 def clear_cache() -> None:
     _cache.clear()
+    _cache_bytes[0] = 0
+    _sizes.clear()

@@ -25,6 +25,7 @@ import locale
 import os
 import sys
 import time
+import traceback
 from collections import namedtuple
 
 import pygame
@@ -62,7 +63,38 @@ SCANCODES = {**{4 + i: "Key" + chr(65 + i) for i in range(26)},
              229: "ShiftRight", 230: "AltRight", 231: "MetaRight"}
 CODE_TO_SCANCODE = {v: k for k, v in SCANCODES.items() if k != 50}
 
-GUI_DEFAULTS = {"fullscreen": False, "fx_quality": "high", "crt": False, "shake": True}
+GUI_DEFAULTS = {"fullscreen": False, "fx_quality": "high", "crt": False, "shake": True,
+                "renderer": "auto",      # "auto" (OpenGL when it works and is fast) | "soft"
+                "gl_probe": None}        # "pending" while an OpenGL start is unproven (see _gl_guard)
+
+MIN_WINDOW = (960, 540)
+WATCH_FRAMES = 240          # frames the slow-GPU watchdog measures after a start / resize / fullscreen
+
+
+def strict() -> bool:
+    """Tests, smoke and KG_GUI_DEBUG re-raise errors that a player's session would only log."""
+    return bool(os.environ.get("KG_GUI_DEBUG") or os.environ.get("KG_GUI_STRICT"))
+
+
+def crash_log_path() -> str:
+    from keycap_gambit.save import app_dir
+    return os.path.join(app_dir(), "gui-crash.log")
+
+
+def log_error(where: str) -> None:
+    """Print the current exception and append it to the crash log (never raises)."""
+    text = f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} v{__version__} · {where}\n{traceback.format_exc()}"
+    try:
+        print(text, file=sys.stderr)
+    except Exception:
+        pass
+    try:
+        path = crash_log_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    except Exception:
+        pass
 
 _LOCALE_NAMES = {"spanish": "es", "english": "en", "portuguese": "pt", "french": "fr", "galician": "gl"}
 
@@ -127,18 +159,42 @@ class App:
 
         # ---------------------------------------------------------- window / renderer
         self.fullscreen = False
-        prefer = prefer or ("soft" if args.soft else "auto")
+        self.focused = True
+        self.minimized = False
+        self.bg_phase = 0.0
+        self._watch = {"left": 0, "ema": 0.0, "stage": 0, "since_low": 0}
+        self._gl_proven = True
+        notice = None
+        asked = prefer or ("soft" if args.soft else "auto")
+        prefer = asked
         if headless:
             if pygame.display.get_surface() is None:
                 pygame.display.set_mode(size or C.SIZE)
             self.renderer = gfx.create(size or C.SIZE, headless=True, prefer=prefer)
         else:
+            if prefer != "soft" and gui.get("renderer") == "soft":
+                prefer = "soft"
+            elif prefer != "soft" and gui.get("gl_probe") == "pending":
+                prefer = "soft"                # the last start died inside the OpenGL driver
+                gui["renderer"] = "soft"
+                gui["gl_probe"] = None
+                notice = tg("gui.gl_failed")
+            if prefer != "soft":               # guard: if the driver crashes the process, next start is soft
+                gui["gl_probe"] = "pending"
+                self.save.write()
             pygame.display.set_icon(_window_icon())
             self.renderer = gfx.create(self._initial_window_size(), headless=False, prefer=prefer,
-                                       title="Keycap Gambit")
+                                       title="Keycap Gambit", icon=_window_icon())
+            if self.renderer.kind == "gl":
+                self._gl_proven = False
+                self._watch["left"] = WATCH_FRAMES
+            elif gui.get("gl_probe") == "pending":
+                gui["gl_probe"] = None
+                self.save.write()
+            self._set_min_size()
             want_full = gui["fullscreen"] if args.fullscreen is None else args.fullscreen
             if want_full:
-                self.toggle_fullscreen(remember=False)
+                self._apply_fullscreen(True)
             pygame.key.set_repeat(380, 38)
             pygame.key.start_text_input()
         self.renderer.set_quality(gui["fx_quality"])
@@ -167,7 +223,9 @@ class App:
         self._injected: list = []
         self.clock = pygame.time.Clock()
         self.perf = {"update": 0.0, "draw": 0.0, "present": 0.0}
-        if self.renderer.kind == "soft" and prefer != "soft" and not headless:
+        if notice:
+            self.toast(notice, "info", 4.5)
+        elif self.renderer.kind == "soft" and prefer != "soft" and not headless:
             self.toast(tg("gui.soft"), "info", 3.5)
 
         from . import scenes
@@ -207,6 +265,8 @@ class App:
             self.renderer.set_quality(value)
         elif key == "shake":
             self.fx.shake_scale = 1.0 if value else 0.0
+        elif key == "renderer" and value != "soft":
+            self.save["gui"]["gl_probe"] = None        # "auto" again: OpenGL is retried on the next start
 
     # ================================================================ navigation
     def goto(self, scene, transition: str | None = "keys", origin=None) -> None:
@@ -257,10 +317,16 @@ class App:
         overlay.enter()
 
     def pop(self) -> None:
+        popped = None
         if self.overlays:
-            self.overlays.pop().leave()
+            popped = self.overlays.pop()
+            popped.leave()
         top = self.top
         if top is not None:
+            if popped is not None and popped.music is not None:
+                below = next((o for o in reversed(self.overlays) if o.music is not None), self.scene)
+                if below is not None:
+                    self._apply_music(below)
             if top.palette:
                 self.palette.set(top.palette)
             elif self.scene is not None and self.scene.palette:
@@ -336,8 +402,20 @@ class App:
             if self.run and self.scene is not None and hasattr(self.scene, "save_point"):
                 self.scene.save_point()
         except Exception:
-            pass
+            log_error("save_point on exit")
+            if strict():
+                self._mark_gl_ok()
+                self.save.write()
+                raise
+        self._mark_gl_ok()
         self.save.write()
+
+    def _mark_gl_ok(self) -> None:
+        """A clean exit (or a Python error) is not a driver crash: clear the pending probe."""
+        if not self._gl_proven:
+            self._gl_proven = True
+            if self.save["gui"].get("gl_probe") == "pending":
+                self.save["gui"]["gl_probe"] = "ok"
 
     # ================================================================ window
     def _initial_window_size(self) -> tuple:
@@ -345,23 +423,55 @@ class App:
             dw, dh = pygame.display.get_desktop_sizes()[0]
         except (pygame.error, IndexError):
             return C.SIZE
-        s = min(1.0, (dw * 0.9) / C.W, (dh * 0.86) / C.H)
-        if dw >= 2400 and dh >= 1400:
-            s = 1.5
+        s = min((dw * 0.85) / C.W, (dh * 0.85) / C.H)       # the canvas scales: no 1.0 cap (HiDPI)
+        s = max(s, min(1.0, MIN_WINDOW[0] / C.W))
         return (int(C.W * s), int(C.H * s))
+
+    @staticmethod
+    def _window():
+        try:
+            return pygame.Window.from_display_module()
+        except Exception:
+            return None
+
+    def _set_min_size(self) -> None:
+        win = self._window()
+        if win is not None:
+            try:
+                win.minimum_size = MIN_WINDOW
+            except Exception:
+                pass
+
+    def _apply_fullscreen(self, want: bool) -> None:
+        """Desktop fullscreen through pygame.Window (works for OpenGL and software windows on
+        Windows, macOS, X11 and Wayland, without recreating the GL context); toggle_fullscreen last."""
+        win = self._window()
+        done = False
+        if win is not None:
+            try:
+                if want:
+                    win.set_fullscreen(desktop=True)
+                else:
+                    win.set_windowed()
+                done = True
+            except Exception:
+                done = False
+        if not done:
+            try:
+                if bool(pygame.display.is_fullscreen()) != want:
+                    pygame.display.toggle_fullscreen()
+            except (pygame.error, AttributeError):
+                return
+        try:
+            self.fullscreen = bool(pygame.display.is_fullscreen())
+        except (pygame.error, AttributeError):
+            self.fullscreen = want
+        self._sync_size()
 
     def toggle_fullscreen(self, remember: bool = True) -> None:
         if self.headless:
             return
-        try:
-            pygame.display.toggle_fullscreen()
-        except pygame.error:
-            return
-        try:
-            self.fullscreen = bool(pygame.display.is_fullscreen())
-        except (pygame.error, AttributeError):
-            self.fullscreen = not self.fullscreen
-        self._sync_size()
+        self._apply_fullscreen(not self.fullscreen)
         if remember:
             self.save["gui"]["fullscreen"] = self.fullscreen
             self.save.write()
@@ -373,6 +483,8 @@ class App:
             w, h = pygame.display.get_window_size()
         except pygame.error:
             return
+        if (w, h) != tuple(self.renderer.size) and self.renderer.kind == "gl":
+            self._watch["left"] = max(self._watch["left"], WATCH_FRAMES // 2)
         self.renderer.resize(w, h)
 
     def to_canvas(self, pos) -> tuple:
@@ -445,8 +557,32 @@ class App:
             if not blocked and top is not None:
                 top.on_mouse("wheel", self.mouse, ev.y)
         elif et == getattr(pygame, "WINDOWFOCUSLOST", -3):
+            self._set_focus(False)
+        elif et == getattr(pygame, "WINDOWFOCUSGAINED", -4):
+            self._set_focus(True)
+        elif et == getattr(pygame, "WINDOWMINIMIZED", -5):
+            self.minimized = True
+            self._set_focus(False)
+        elif et in (getattr(pygame, "WINDOWRESTORED", -6), getattr(pygame, "WINDOWSHOWN", -7),
+                    getattr(pygame, "WINDOWEXPOSED", -8)):
+            self.minimized = False
+
+    def _set_focus(self, focused: bool) -> None:
+        """Window focus changed: release every held key and tell the scenes (``on_focus``)."""
+        if not focused:
+            top = self.top
             for code in list(self.held_codes):
                 self.held_codes.discard(code)
+                if code in self.audio.keys.held:
+                    self.audio.keys.up(code)
+                if top is not None:
+                    top.on_key_event("up", code)
+        if focused == self.focused:
+            return
+        self.focused = focused
+        for sc in [self.scene] + list(self.overlays):
+            if sc is not None and hasattr(sc, "on_focus"):
+                sc.on_focus(focused)
 
     @staticmethod
     def _keyname(ev, mods: Mods) -> str | None:
@@ -467,7 +603,7 @@ class App:
         """One frame: events, update, draw, present."""
         t0 = time.perf_counter()
         self.dt = dt
-        events = pygame.event.get() if not self.headless else pygame.event.get()
+        events = pygame.event.get()
         if self._injected:
             events = events + self._injected
             self._injected = []
@@ -496,7 +632,11 @@ class App:
         for t in self.toasts:
             t.t += dt
         self.toasts = [t for t in self.toasts if t.t < t.dur + 0.4]
+        # the marbling phase is accumulated (speed follows the energy): it never jumps
+        self.bg_phase += dt * (1.0 + 1.33 * self.fx.intensity)
         t1 = time.perf_counter()
+        if self.minimized and not self.headless:
+            return                                   # nothing to show: skip draw and present
         surf = self.canvas
         surf.fill((0, 0, 0, 0))
         if self.scene is not None:
@@ -509,30 +649,59 @@ class App:
         t2 = time.perf_counter()
         fr = self.frame
         fr.time = self.time
+        fr.phase = self.bg_phase
         fr.palette = self.palette.floats()
         fr.energy = self.fx.intensity
         fr.shake = self.fx.offset
-        fr.flash = self.fx.flash_amt
+        fr.flash = self.fx.flash_amt if self.gui_pref("shake") else min(self.fx.flash_amt, 0.35)
         fr.flash_color = self.fx.flash_color
-        fr.aberr = self.fx.aberr
+        fr.aberr = self.fx.aberr if self.gui_pref("shake") else min(self.fx.aberr, 1.5)
         fr.aberr_dir = self.fx.aberr_dir
         fr.crt = bool(self.gui_pref("crt"))
         fr.quality = self.gui_pref("fx_quality")
+        watching = self.renderer.kind == "gl" and not self.headless and self._watch["left"] > 0
         try:
             if self.renderer.kind == "soft":
                 self.renderer.present(surf, fr, dt=dt)
             else:
-                self.renderer.present(surf, fr)
+                self.renderer.present(surf, fr, sync=watching)
         except Exception as e:                       # a driver hiccup mid-game: go software
             if self.renderer.kind == "soft":
                 raise
             gfx._log(f"GL present failed, switching to software: {e}")
             self._fallback_soft()
+        if watching:
+            self._watchdog()
+        if not self._gl_proven and self.renderer.kind == "gl" and self.frames >= 120:
+            self._mark_gl_ok()
+            self.save.write()
         t3 = time.perf_counter()
         k = 0.05
         self.perf["update"] += ((t1 - t0) * 1000 - self.perf["update"]) * k
         self.perf["draw"] += ((t2 - t1) * 1000 - self.perf["draw"]) * k
         self.perf["present"] += ((t3 - t2) * 1000 - self.perf["present"]) * k
+
+    def _watchdog(self) -> None:
+        """Slow GPU (VM, remote desktop, software GL that slipped through): lower the quality,
+        then switch to the software renderer and remember it."""
+        w = self._watch
+        ms = getattr(self.renderer, "last_ms", 0.0)
+        w["ema"] = ms if w["ema"] == 0.0 else w["ema"] + (ms - w["ema"]) * 0.08
+        w["left"] -= 1
+        if self.frames < 10:
+            return                                   # shader warm-up
+        if w["stage"] == 0 and w["ema"] > 14.0 and self.renderer.quality != "low":
+            self.renderer.set_quality("low")
+            w["stage"], w["since_low"], w["ema"] = 1, 0, 0.0
+            w["left"] = max(w["left"], 130)
+        elif w["stage"] == 1:
+            w["since_low"] += 1
+            if w["since_low"] >= 120 and w["ema"] > 22.0:
+                self.save["gui"]["renderer"] = "soft"
+                self._mark_gl_ok()
+                self.save.write()
+                self._fallback_soft()
+                w["left"] = 0
 
     def _fallback_soft(self) -> None:
         size = self.renderer.size
@@ -543,10 +712,18 @@ class App:
         if self.headless:
             self.renderer = gfx.create(size, headless=True, prefer="soft")
         else:
+            was_full = self.fullscreen
             pygame.display.quit()
             pygame.display.init()
+            pygame.display.set_icon(_window_icon())
             self.renderer = gfx.create(size, headless=False, prefer="soft", title="Keycap Gambit")
+            self._set_min_size()
+            self.fullscreen = False
+            if was_full:
+                self._apply_fullscreen(True)
+            pygame.key.set_repeat(380, 38)
             pygame.key.start_text_input()
+        self._mark_gl_ok()
         self.toast(tg("gui.soft"), "info", 3.0)
 
     def _draw_toasts(self, surf) -> None:
@@ -574,12 +751,27 @@ class App:
 
     def main_loop(self) -> int:
         """Run until quit. (Not called ``run``: ``app.run`` is the engine Run.)"""
+        vsync = False
+        try:
+            vsync = self.renderer.kind == "gl" and bool(pygame.display.is_vsync())
+        except Exception:
+            vsync = False
         try:
             while self.running:
-                dt = self.clock.tick(C.FPS) / 1000.0
+                if self.minimized:
+                    dt = self.clock.tick(10) / 1000.0
+                else:                                # with vsync the swap paces us: only a safety cap
+                    dt = self.clock.tick(240 if vsync else C.FPS) / 1000.0
                 self.step(min(dt, 1 / 20))
         except KeyboardInterrupt:
             self._save_on_exit()
+        except Exception:
+            log_error("main loop")
+            try:
+                self._save_on_exit()
+            except Exception:
+                pass
+            raise
         finally:
             self.close()
         return 0

@@ -6,6 +6,10 @@ Works on a real window (``open_window``) or headless through a standalone contex
 
 from __future__ import annotations
 
+import os
+import re
+import time
+
 import numpy as np
 import pygame
 
@@ -14,6 +18,15 @@ from . import shaders as S
 from .base import Frame, canvas_rect, make_paper, surface_is_bgra
 
 FIELD_DIV = {"high": 3, "low": 5}
+# software rasterizers: they "support" GL 3.3 but run our pipeline at 10-300 ms per frame
+SOFTWARE_GL = re.compile(r"llvmpipe|softpipe|swrast|software|lavapipe|swiftshader|gdi generic|basic render", re.I)
+
+
+def max_frame_ms() -> float:
+    try:
+        return float(os.environ.get("KG_GL_MAX_MS", "20"))
+    except ValueError:
+        return 20.0
 
 
 class GLRenderer:
@@ -30,6 +43,12 @@ class GLRenderer:
         self.last_capture: pygame.Surface | None = None
         self._bgra: bool | None = None
         self._fdiv = None
+        self.last_ms = 0.0            # CPU+GPU time of the last present (only measured with sync=True)
+        force = os.environ.get("KG_FORCE_GL") == "1"
+        info = ctx.info
+        ident = f"{info.get('GL_RENDERER', '')} {info.get('GL_VENDOR', '')}"
+        if SOFTWARE_GL.search(ident) and not force:
+            raise RuntimeError(f"software OpenGL ({ident.strip()}): using the software renderer")
         ctx.disable(moderngl.BLEND | moderngl.DEPTH_TEST)
         self.p_field = ctx.program(vertex_shader=S.VERT, fragment_shader=S.FIELD)
         self.p_comp = ctx.program(vertex_shader=S.VERT, fragment_shader=S.COMPOSITE)
@@ -49,8 +68,26 @@ class GLRenderer:
         self.out_tex = self.out_fbo = None
         self._alloc()
         # one dry frame: surfaces driver problems now (and falls back) rather than mid-game
-        self.present(pygame.Surface(C.SIZE, pygame.SRCALPHA), Frame(), flip=False)
+        blank = pygame.Surface(C.SIZE, pygame.SRCALPHA)
+        self.present(blank, Frame(), flip=False)
         ctx.finish()
+        # some broken drivers "succeed" and draw nothing: the middle pixel must be ink, not black
+        w, h = self.size
+        fbo = self.out_fbo if headless else ctx.screen
+        px = fbo.read(viewport=(w // 2, h // 2, 1, 1), components=3, alignment=1)
+        if len(px) >= 3 and max(px[:3]) == 0:
+            raise RuntimeError("OpenGL drew a black frame")
+        # a quick benchmark: a GL that is too slow (VM, remote session) is worse than software
+        if not force:
+            times = []
+            for i in range(4):
+                t0 = time.perf_counter()
+                self.present(blank, Frame(time=i / 60, phase=i / 60), flip=False)
+                ctx.finish()
+                times.append((time.perf_counter() - t0) * 1000)
+            med = sorted(times)[len(times) // 2]
+            if med > max_frame_ms():
+                raise RuntimeError(f"OpenGL too slow ({med:.1f} ms/frame): using the software renderer")
 
     # ------------------------------------------------------------ resources
     def _alloc(self) -> None:
@@ -62,7 +99,10 @@ class GLRenderer:
         div = FIELD_DIV.get(self.quality, 3)
         self._fdiv = div
         fs = (max(32, w // div), max(18, h // div))
-        self.field_tex = self.ctx.texture(fs, 4)
+        try:
+            self.field_tex = self.ctx.texture(fs, 4, dtype="f2")     # smooth vein contours
+        except Exception:
+            self.field_tex = self.ctx.texture(fs, 4)
         self.field_tex.filter = (mgl.LINEAR, mgl.LINEAR)
         self.field_tex.repeat_x = self.field_tex.repeat_y = False
         self.field_fbo = self.ctx.framebuffer([self.field_tex])
@@ -108,7 +148,10 @@ class GLRenderer:
             ui = ui.convert_alpha() if pygame.display.get_surface() else ui.convert(32, pygame.SRCALPHA)
         self.ui_tex.write(ui.get_view("1"))
 
-    def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True) -> None:
+    def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, sync: bool = False) -> None:
+        """Compose and show a frame. ``sync`` waits for the GPU before the flip and stores
+        the time in ``last_ms`` (vsync waits excluded): used by the App's slow-GPU watchdog."""
+        t0 = time.perf_counter()
         ctx = self.ctx
         w, h = self.size
         self._upload(ui)
@@ -119,7 +162,7 @@ class GLRenderer:
         self.field_fbo.use()
         ctx.viewport = (0, 0) + self.field_tex.size
         p = self.p_field
-        self._set(p, "u_time", float(frame.time))
+        self._set(p, "u_phase", float(frame.phase))
         self._set(p, "u_energy", float(frame.energy))
         self._set(p, "u_aspect", (w / h, 1.0))
         self._set(p, "u_drift", (frame.time * 0.004 + sx * 0.0008, frame.time * -0.002 - sy * 0.0008))
@@ -145,6 +188,7 @@ class GLRenderer:
         self._set(p, "u_time", float(frame.time))
         self._set(p, "u_energy", float(frame.energy))
         self._set(p, "u_dot", max(3.0, 4.2 * max(1.0, scale)))
+        self._set(p, "u_low", 1 if self.quality == "low" else 0)
         self.vao_comp.render(self.mgl.TRIANGLE_STRIP)
         # 3. post
         if self.headless:
@@ -171,6 +215,9 @@ class GLRenderer:
         if self.capture_next and not self.headless:
             self.capture_next = False
             self.last_capture = self._read(ctx.screen)
+        if sync:
+            ctx.finish()
+            self.last_ms = (time.perf_counter() - t0) * 1000
         if flip and not self.headless:
             pygame.display.flip()
 
@@ -237,7 +284,17 @@ def open_headless(size: tuple) -> GLRenderer:
                 ctx = moderngl.create_standalone_context(require=330, backend=backend)
             else:
                 ctx = moderngl.create_standalone_context(require=330)
-            return GLRenderer(ctx, size, headless=True)
         except Exception as e:  # noqa: PERF203
             errors.append(f"{backend or 'default'}: {e}")
+            continue
+        # a context exists: if it is rejected (software GL, too slow, black frames) do NOT try
+        # another backend (a second driver in the same process can abort natively, e.g. GLX)
+        try:
+            return GLRenderer(ctx, size, headless=True)
+        except Exception:
+            try:
+                ctx.release()
+            except Exception:
+                pass
+            raise
     raise RuntimeError("no standalone OpenGL context: " + "; ".join(errors))

@@ -11,6 +11,7 @@
                                                     # "CTRL_W" "CTRL_<LETTER>" "F1".."F12"; mods.ctrl/.shift/.alt
         def on_key_event(self, kind, code): ...     # physical key "down"/"up", code like "KeyA", "Space"
         def on_mouse(self, kind, pos, button): ...  # "move" | "down" | "up" | "wheel" (button = wheel dy)
+        def on_focus(self, focused): ...            # window focus lost/regained (pause timed play here)
         def update(self, dt): ...
         def draw(self, surf): ...                   # 1280x720 transparent canvas
 
@@ -59,6 +60,10 @@ class Scene:
 
     def on_mouse(self, kind: str, pos: tuple, button: int) -> None:
         pass
+
+    def on_focus(self, focused: bool) -> None:
+        """The window lost (False) or regained (True) focus, or was minimized. Held keys were
+        already released (``on_key_event("up", ...)``). Timed scenes should pause here."""
 
     # frame ----------------------------------------------------------
     def update(self, dt: float) -> None:

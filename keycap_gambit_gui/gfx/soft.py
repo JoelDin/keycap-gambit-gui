@@ -31,6 +31,8 @@ class SoftRenderer:
         self._grid = None
         self._scaled_key = None
         self._scaled = None
+        self._half = None
+        self.last_ms = 0.0
         self._alloc()
 
     # ------------------------------------------------------------ resources
@@ -80,7 +82,7 @@ class SoftRenderer:
     # ------------------------------------------------------------ background
     def _marble(self, frame: Frame) -> pygame.Surface:
         X, Y = self._grid
-        t = frame.time * (0.22 + 0.25 * frame.energy)
+        t = frame.phase * 0.22
         wx = X + 0.55 * np.sin(1.7 * Y + t * 0.9) + 0.28 * np.sin(3.1 * X - t * 0.6)
         wy = Y + 0.55 * np.sin(1.3 * X - t * 0.7) + 0.28 * np.sin(2.7 * Y + t * 0.5)
         wx2 = wx + 0.35 * np.sin(2.3 * wy + t * 0.4)
@@ -108,10 +110,20 @@ class SoftRenderer:
         sel = vein & ~band1 & (v > 0.12)
         out[sel] = out[sel] * 0.62 + vc_light * 0.38
         small = pygame.surfarray.make_surface(np.clip(out, 0, 255).astype(np.uint8))
-        return pygame.transform.smoothscale(small, self.size)
+        # smooth at half size, then a cheap nearest 2x: avoids a full-window smoothscale spike
+        w, h = self.size
+        half = (max(1, w // 2), max(1, h // 2))
+        if self._half is None or self._half.get_size() != half:
+            self._half = pygame.Surface(half)
+        pygame.transform.smoothscale(small, half, self._half)
+        if self._bg is None or self._bg.get_size() != self.size:
+            self._bg = pygame.Surface(self.size)
+        pygame.transform.scale(self._half, self.size, self._bg)
+        return self._bg
 
     # ------------------------------------------------------------ frame
-    def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, dt: float = 1 / 60) -> None:
+    def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, dt: float = 1 / 60,
+                sync: bool = False) -> None:
         screen = self.target if self.headless else pygame.display.get_surface()
         if screen is None:
             return

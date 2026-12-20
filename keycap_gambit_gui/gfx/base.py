@@ -14,6 +14,7 @@ from .. import config as C
 class Frame:
     """Everything the renderer needs besides the UI canvas (built by the App every frame)."""
     time: float = 0.0
+    phase: float = 0.0                 # marbling phase (accumulated by the App: never jumps)
     palette: list = field(default_factory=lambda: [tuple(v / 255 for v in c) for c in C.SCENE_PALETTES["menu"]])
     energy: float = 0.0
     shake: tuple = (0.0, 0.0)          # logical px
@@ -24,7 +25,7 @@ class Frame:
     crt: bool = False
     quality: str = "high"              # "high" | "low"
     grain: float = 1.0
-    vignette: float = 0.7
+    vignette: float = 0.55
 
 
 def canvas_rect(win_w: int, win_h: int) -> pygame.Rect:

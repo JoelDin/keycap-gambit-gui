@@ -169,7 +169,7 @@ class Audio:
                     self._render_proc = None
         deadline = time.monotonic() + 120
         pending = list(synth.TRACKS)
-        while pending and time.monotonic() < deadline:
+        while pending and not getattr(self, "_closed", False):
             for name in list(pending):
                 path = os.path.join(directory, name + ".raw") if directory else None
                 data = None
@@ -199,7 +199,11 @@ class Audio:
                         self.tracks[name] = snd
                     pending.remove(name)
             if pending:
-                time.sleep(0.15)
+                if time.monotonic() < deadline:
+                    time.sleep(0.15)
+                else:                            # a slow first render: stop blocking, keep polling
+                    self.ready_music.set()
+                    time.sleep(2.0)
         self.ready_music.set()
 
     # ------------------------------------------------------------ sfx
@@ -308,9 +312,13 @@ class Audio:
                     try:
                         d.fn()
                     except Exception:
-                        pass
+                        if os.environ.get("KG_GUI_DEBUG") or os.environ.get("KG_GUI_STRICT"):
+                            raise
+                        import traceback
+                        traceback.print_exc()
 
     def close(self) -> None:
+        self._closed = True
         try:
             if self._render_proc is not None and self._render_proc.poll() is None:
                 pass        # let it finish writing the cache: it exits by itself

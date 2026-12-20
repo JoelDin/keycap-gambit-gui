@@ -8,6 +8,7 @@ import unittest
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 os.environ["KG_NO_MUSIC_RENDER"] = "1"
+os.environ["KG_GUI_STRICT"] = "1"
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 _TMP = tempfile.mkdtemp(prefix="kg-test-")
 os.environ["KG_SAVE"] = os.path.join(_TMP, "save.json")
@@ -283,7 +284,15 @@ class TestApp(unittest.TestCase):
         app.close()
 
     def test_keyboard_navigation_opens_items(self):
+        from unittest import mock
+
+        from keycap_gambit_gui import scenes
         from keycap_gambit_gui.scenes.placeholder import SoonOverlay, SoonScene
+        # independent of the team modules: every hook points at a module that does not exist
+        with mock.patch.dict(scenes.HOOKS, {k: ("_missing_" + k, "x") for k in scenes.HOOKS}):
+            self._navigate(SoonOverlay, SoonScene)
+
+    def _navigate(self, SoonOverlay, SoonScene):
         app = self.make_app(debug_scene="menu")
         app.inject(key("K_DOWN", 81))
         app.inject(key("K_RETURN", 40))
@@ -380,6 +389,87 @@ class TestApp(unittest.TestCase):
         self.assertIn("Ante 1", app.scene.status("continue"))
         self.run_frames(app, 30)
         app.close()
+
+
+class TestRound2(unittest.TestCase):
+    def setUp(self):
+        if os.path.exists(os.environ["KG_SAVE"]):
+            os.remove(os.environ["KG_SAVE"])
+
+    def make_app(self, **kw):
+        from keycap_gambit_gui.app import App
+        return App(make_args(**kw), headless=True, size=(640, 360), prefer="soft")
+
+    def test_background_phase_never_jumps(self):
+        app = self.make_app(debug_scene="menu")
+        app.time = 1800.0
+        last = app.bg_phase
+        for i in range(60):
+            if i == 10:
+                app.fx.impact(1.0)
+            app.step(1 / 60)
+            self.assertLess(app.bg_phase - last, 3.0 / 60)     # at most ~2.3x speed, never a leap
+            last = app.bg_phase
+        app.close()
+
+    def test_measure_matches_render(self):
+        for kind in ("ui", "title", "mono"):
+            for txt in ("Hola qué tal", "★ récord ✓ ⏎", "♠♥ Ñandú ⇧", "Comment jouer"):
+                self.assertEqual(fonts.measure(txt, 22, kind), fonts.text(txt, 22, C.CREAM, kind).get_size())
+
+    def test_focus_loss_releases_keys_and_notifies(self):
+        from keycap_gambit_gui.scenes.base import Scene
+
+        class Probe(Scene):
+            def __init__(self, app):
+                super().__init__(app)
+                self.got = []
+
+            def on_key_event(self, kind, code):
+                self.got.append((kind, code))
+
+            def on_focus(self, focused):
+                self.got.append(("focus", focused))
+
+        app = self.make_app(debug_scene="menu")
+        probe = Probe(app)
+        app.goto(probe, "cut")
+        app.inject(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_a, scancode=4, mod=0, unicode="a"))
+        app.inject(pygame.event.Event(pygame.WINDOWFOCUSLOST))
+        app.step(1 / 60)
+        self.assertIn(("up", "KeyA"), probe.got)
+        self.assertIn(("focus", False), probe.got)
+        self.assertFalse(app.focused)
+        self.assertFalse(app.held_codes)
+        app.inject(pygame.event.Event(pygame.WINDOWFOCUSGAINED))
+        app.step(1 / 60)
+        self.assertIn(("focus", True), probe.got)
+        app.close()
+
+    def test_keywipe_ends_off_screen(self):
+        from keycap_gambit_gui.ui.transitions import KeyWipe
+        tr = KeyWipe(seed=3)
+        surf = pygame.Surface(C.SIZE, pygame.SRCALPHA)
+        while tr.phase == "cover":
+            tr.update(1 / 60)
+        while tr.phase == "reveal":
+            tr.update(1 / 60)
+        tr.phase, tr.t = "reveal", tr.reveal_time - 1 / 120     # the very last frame
+        surf.fill((0, 0, 0, 0))
+        tr.draw(surf)
+        self.assertEqual(surf.get_bounding_rect().h, 0)
+
+    def test_slow_gl_falls_back(self):
+        old = os.environ.get("KG_GL_MAX_MS")
+        os.environ["KG_GL_MAX_MS"] = "0.001"
+        try:
+            r = gfx.create((320, 180), headless=True, prefer="auto")
+            self.assertEqual(r.kind, "soft")
+        finally:
+            if old is None:
+                os.environ.pop("KG_GL_MAX_MS", None)
+            else:
+                os.environ["KG_GL_MAX_MS"] = old
 
 
 class TestAudioAndI18n(unittest.TestCase):

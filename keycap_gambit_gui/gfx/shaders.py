@@ -23,7 +23,7 @@ void main() {
 
 FIELD = """
 #version 330 core
-uniform float u_time;
+uniform float u_phase;      // marbling phase, accumulated on the CPU (speed follows the energy)
 uniform float u_energy;
 uniform vec2 u_aspect;      // (window w / h, 1)
 uniform vec2 u_drift;       // slow camera drift + shake parallax, in field units
@@ -61,7 +61,9 @@ float fbm(vec2 p) {
 
 void main() {
     vec2 p = (v_uv - 0.5) * u_aspect * 2.1 + u_drift;
-    float t = u_time * (0.045 + 0.06 * u_energy);
+    // impacts warp the ink a little, bounded and independent of time (no phase jumps)
+    p += u_energy * 0.12 * vec2(sin(p.y * 3.1), cos(p.x * 2.7));
+    float t = u_phase * 0.045;
     vec2 q = vec2(fbm(p + vec2(0.0, t)), fbm(p + vec2(5.2, 1.3) - t * 0.8));
     vec2 r = vec2(fbm(p + 3.6 * q + vec2(1.7, 9.2) + 0.18 * t),
                   fbm(p + 3.6 * q + vec2(8.3, 2.8) - 0.14 * t));
@@ -85,6 +87,7 @@ uniform int u_bgra;          // the UI bytes come as BGRA
 uniform float u_time;
 uniform float u_energy;
 uniform float u_dot;         // halftone cell size (px)
+uniform int u_low;           // cheap mode: one field tap, no veins
 in vec2 v_uv;
 out vec4 f_color;
 
@@ -101,7 +104,7 @@ vec3 marble(vec2 frag) {
     vec2 uv = frag / u_res;
     vec4 fd = texture(u_field, uv);
     // the accent drum is printed slightly out of register (classic riso)
-    vec4 fa = texture(u_field, uv + vec2(1.6, -1.1) / u_res);
+    vec4 fa = (u_low == 1) ? fd : texture(u_field, uv + vec2(1.6, -1.1) / u_res);
     float v = smoothstep(0.17, 0.66, fd.r);
     float va = smoothstep(0.17, 0.66, fa.r);
     float paper = texture(u_paper, frag / 256.0).r;
@@ -121,6 +124,7 @@ vec3 marble(vec2 frag) {
     vec3 acc = mix(mid, u_c2, 0.7);
     col = mix(col, acc, on2 * 0.94);
 
+    if (u_low == 1) return col * (0.93 + 0.1 * paper);
     // marbling veins: thin contour lines of the warped field, like combed ink on water,
     // printed with the "other" ink (light lines on the dark, dark lines on the middle tone)
     float x = fd.r * 13.0 + fd.b * 0.7;

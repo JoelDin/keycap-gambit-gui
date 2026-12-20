@@ -111,21 +111,39 @@ def panel(surf, rect, fill=C.LACQUER, outline=C.INK, shadow=C.SHADOW, radius=C.R
     return r.inflate(-2 * border, -2 * border)
 
 
+_stickers: dict = {}
+
+
+def sticker_size(text: str, size: int = 20, max_width: int = 260, kind: str = "ui", pad=(14, 10)) -> tuple:
+    """(w, h) of a sticker that fits ``text`` wrapped at ``max_width`` (use it to size from the copy)."""
+    lines = fonts.wrap(text, size, max_width - 2 * pad[0], kind)
+    w = max(fonts.measure(ln, size, kind)[0] for ln in lines) + 2 * pad[0] + 6
+    h = fonts.line_height(size, kind) * len(lines) + 2 * pad[1]
+    return (int(w), int(h))
+
+
 def sticker(surf, rect, fill=C.BRASS, angle=-4.0, text=None, size=20, color=C.INK, kind="ui",
             shadow=4) -> None:
-    """A slightly rotated paper sticker / sticky note with optional centered text."""
+    """A slightly rotated paper sticker / sticky note with optional centered text (cached sprites)."""
     r = _r(rect)
-    tmp = pygame.Surface((r.width + shadow + 4, r.height + shadow + 4), pygame.SRCALPHA)
-    inner = pygame.Rect(2, 2, r.width, r.height)
-    panel(tmp, inner, fill=fill, shadow=shadow, radius=3, highlight=False)
-    if text:
-        lines = fonts.wrap(text, size, r.width - 20, kind)
-        lh = fonts.line_height(size, kind)
-        y = inner.centery - lh * len(lines) / 2
-        for ln in lines:
-            fonts.draw(tmp, ln, (inner.centerx, y), size, color, kind, "midtop")
-            y += lh
-    rot = pygame.transform.rotozoom(tmp, angle, 1.0)
+    qa = round(angle * 2) / 2                       # 0.5° steps: a wobble reuses a few sprites
+    key = (r.size, tuple(fill[:3]), qa, text, size, tuple(color[:3]), kind, shadow)
+    rot = _stickers.get(key)
+    if rot is None:
+        tmp = pygame.Surface((r.width + shadow + 4, r.height + shadow + 4), pygame.SRCALPHA)
+        inner = pygame.Rect(2, 2, r.width, r.height)
+        panel(tmp, inner, fill=fill, shadow=shadow, radius=3, highlight=False)
+        if text:
+            lines = fonts.wrap(text, size, r.width - 20, kind)
+            lh = fonts.line_height(size, kind)
+            y = inner.centery - lh * len(lines) / 2
+            for ln in lines:
+                fonts.draw(tmp, ln, (inner.centerx, y), size, color, kind, "midtop")
+                y += lh
+        rot = pygame.transform.rotozoom(tmp, qa, 1.0)
+        if len(_stickers) > 96:
+            _stickers.clear()
+        _stickers[key] = rot
     surf.blit(rot, rot.get_rect(center=r.center))
 
 
@@ -281,7 +299,7 @@ def scribble_underline(surf, x0, x1, y, color=C.BRASS, seed=1, width=3) -> None:
     pygame.draw.lines(surf, color, False, pts, width)
 
 
-def key_hint(surf, pos, key: str, label: str, size=20, color=C.SMOKE, anchor="topleft") -> pygame.Rect:
+def key_hint(surf, pos, key: str, label: str, size=20, color=C.HINT, anchor="topleft") -> pygame.Rect:
     """A tiny keycap with ``key`` followed by ``label`` text: hint lines like "[Esc] back"."""
     kw = max(size + 6, fonts.measure(key, size - 4, "ui")[0] + 14)
     kh = size + 6
@@ -294,7 +312,7 @@ def key_hint(surf, pos, key: str, label: str, size=20, color=C.SMOKE, anchor="to
     return total
 
 
-def hint_row(surf, pos, items, size=20, gap=22, color=C.SMOKE, anchor="midbottom") -> pygame.Rect:
+def hint_row(surf, pos, items, size=20, gap=22, color=C.HINT, anchor="midbottom") -> pygame.Rect:
     """A row of key hints: ``items`` = [("↑↓", "elegir"), ("Enter", "abrir")]."""
     widths = []
     for key, label in items:

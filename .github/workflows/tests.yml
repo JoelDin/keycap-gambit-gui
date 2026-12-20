@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: ${{ matrix.os }} · Python ${{ matrix.python-version }}
@@ -16,10 +19,14 @@ jobs:
         include:
           - os: ubuntu-22.04
             python-version: "3.9"
+          - os: windows-latest
+            python-version: "3.9"
     env:
       PYTHONIOENCODING: utf-8
       SDL_VIDEODRIVER: dummy
       SDL_AUDIODRIVER: dummy
+      KG_GL_MAX_MS: "40"
+      KG_GUI_STRICT: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +34,15 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install
         run: python -m pip install .
+      - name: Lint
+        run: |
+          python -m pip install ruff
+          ruff check --select F,E9,B --ignore B905,B008 keycap_gambit_gui tests tools
+      - name: Installed package works outside the checkout
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          python -c "import os, keycap_gambit_gui; from keycap_gambit_gui import config as C; assert os.path.exists(C.FONT_UI), C.FONT_UI; print(keycap_gambit_gui.__file__)"
       - name: Unit tests
         run: python -m unittest discover -s tests -t . -v
       - name: Smoke test (the whole game, headless, scripted input)
