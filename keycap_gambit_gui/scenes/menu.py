@@ -82,7 +82,13 @@ class MenuScene(Scene):
         return t("home." + item)
 
     def status(self, item: str) -> str:
-        """A short line of progress next to each main item (as the terminal MenuScreen)."""
+        """A short line of progress next to each main item (computed once per menu visit)."""
+        cache = self.__dict__.setdefault("_status", {})
+        if item not in cache:
+            cache[item] = self._status_line(item)
+        return cache[item]
+
+    def _status_line(self, item: str) -> str:
         app, save = self.app, self.app.save
         try:
             if item == "continue":

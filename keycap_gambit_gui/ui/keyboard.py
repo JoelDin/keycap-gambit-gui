@@ -120,6 +120,13 @@ class KeyboardView:
         self.board_rect = pygame.Rect(self.area)
         if design is not None:
             self._layout()
+            self.prewarm()
+
+    def prewarm(self) -> None:
+        """Render the static keyboard now (it is otherwise built on the first draw: a 10-30 ms
+        hitch). Called on construction; call it again after set_colors/set_design if you like."""
+        if self.design is not None and self._static is None:
+            self._build_static()
 
     # ============================================================ configuration
     def set_design(self, design: KD.Design) -> None:

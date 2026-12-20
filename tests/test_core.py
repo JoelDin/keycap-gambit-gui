@@ -472,6 +472,66 @@ class TestRound2(unittest.TestCase):
                 os.environ["KG_GL_MAX_MS"] = old
 
 
+class TestRound3(unittest.TestCase):
+    def setUp(self):
+        if os.path.exists(os.environ["KG_SAVE"]):
+            os.remove(os.environ["KG_SAVE"])
+
+    def make_app(self, **kw):
+        from keycap_gambit_gui.app import App
+        return App(make_args(**kw), headless=True, size=(640, 360), prefer="soft")
+
+    def test_now_is_unclamped(self):
+        app = self.make_app(debug_scene="menu")
+        t0, a0 = app.now, app.time
+        app.step(1 / 20, 2.5)                    # a 2.5 s window drag: animation clamped, clock not
+        self.assertAlmostEqual(app.now - t0, 2.5)
+        self.assertAlmostEqual(app.time - a0, 1 / 20)
+        app.step(1 / 60)
+        self.assertAlmostEqual(app.now - t0, 2.5 + 1 / 60)
+        app.close()
+
+    def test_corrupt_save_is_repaired(self):
+        import json
+        bad = {"ui_lang": "xx", "sfx_vol": "loud", "stats": {"runs": "2"}, "unlocked": ["nope", 3],
+               "practice": {"kb_size": 75, "show_kb": "yes"}, "lessons": {"l1": "bad", "l2": {"stars": 9}},
+               "pbs": {"x": 5, "time30": {}, "time60": {"wpm": "a"}, "ok": {"wpm": 50, "acc": 97}},
+               "history": [None, {"wpm": "a"}, {"wpm": 40}], "run": 7, "gui": []}
+        with open(os.environ["KG_SAVE"], "w", encoding="utf-8") as f:
+            json.dump(bad, f)
+        app = self.make_app(debug_scene="menu", lang=None)
+        d = app.save.data
+        self.assertEqual(d["pbs"], {"ok": {"wpm": 50, "acc": 97}})
+        self.assertEqual(d["history"], [{"wpm": 40}])
+        self.assertEqual(d["lessons"], {"l2": {"stars": 3}})
+        self.assertEqual(d["stats"]["runs"], 0)
+        self.assertIsNone(d["ui_lang"])
+        self.assertEqual(d["sfx_vol"], 0.8)
+        self.assertIn("office", d["unlocked"])
+        self.assertNotIn("nope", d["unlocked"])
+        self.assertEqual(d["practice"]["kb_size"], "75")
+        self.assertIsNone(app.save.saved_run())
+        for _ in range(10):
+            app.step(1 / 60)
+        app.close()
+
+    def test_covered_overlays(self):
+        from keycap_gambit_gui.scenes.base import Overlay
+        app = self.make_app(debug_scene="menu")
+        a, b = Overlay(app), Overlay(app)
+        app.push(a)
+        self.assertTrue(app.scene.covered)
+        self.assertFalse(a.covered)
+        app.push(b)
+        self.assertTrue(a.covered)
+        self.assertFalse(b.covered)
+        app.pop()
+        self.assertFalse(a.covered)
+        app.pop()
+        self.assertFalse(app.scene.covered)
+        app.close()
+
+
 class TestAudioAndI18n(unittest.TestCase):
     def test_audio_calls_never_raise(self):
         from keycap_gambit_gui.audio import Audio

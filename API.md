@@ -37,7 +37,13 @@ Run scenes define `save_point()` (called when the window closes mid-run).
 `end_run()`, `record_win()`, `load_saved_run()`, `discard_saved_run()`, `resume_run()` (same semantics as the
 terminal App), `quit()`, `typing_lang`, `music_scale_game`, `toggle_fullscreen()` (F11 / Alt+Enter),
 `audio`, `keyplayer`, `fx`, `palette`, `mouse`, `held_codes`, `time`, `perf`,
-`focused` / `minimized` (**new**), `bg_phase` (accumulated background phase).
+`focused` / `minimized`, `bg_phase` (accumulated background phase),
+`now` (**new**: UNCLAMPED seconds since start, use it for every typing clock: TypingSession start/elapsed, WPM,
+timed tests. `app.time` is the animation clock and drops time on slow frames / window drags).
+`covered` (**new**, on every scene/overlay): True while an overlay is open on top of it (set by push/pop).
+Lower overlays (e.g. Pause under Keyboard/Hands) should skip their panel and hint row when `self.covered`;
+`draw_backdrop` of an overlay stacked on another overlay is at least 85 % ink automatically.
+The save is repaired on load (`savefix.sanitize`): broken PB/history/lesson records are dropped, wrong types reset.
 GUI prefs (`save["gui"]`): `fullscreen`, `fx_quality` ("high"|"low"), `crt`, `shake` (off also caps flashes and
 aberration), `renderer` ("auto"|"soft"; the slow-GPU watchdog sets "soft"; setting "auto" from Options retries
 OpenGL on the next start), `gl_probe` (internal crash guard: don't touch).
@@ -59,7 +65,8 @@ Silent (never raises) without an audio device.
 
 ## Drawing
 `ui/fonts`: `draw(surf, s, pos, size, color, kind="title|ui|mono", anchor, shadow=, outline=, alpha) -> Rect`,
-`draw_cap(...)`, `text`, `measure` (cheap now: Font.size, no rendering), `wrap`, `fit_size`, `clip`, `line_height`. Missing symbols fall back to procedural glyphs.
+`draw_cap(...)`, `text`, `measure` (cheap now: Font.size, no rendering), `prewarm(sizes={"title": (40,), "ui": (22,)})`
+(**new**: load sizes and fill glyph caches behind a loading card; the common sizes are warmed once at start), `wrap`, `fit_size`, `clip`, `line_height`. Missing symbols fall back to procedural glyphs.
 
 `ui/draw` (D): `panel(surf, rect, fill, header=, ticket=, …) -> inner rect`, `keycap(surf, rect, face, legend, …, sub=, icon_name=, press=, align=)`,
 `keycap_surface` (cached), `tile(surf, rect, value, "chips|mult|money|good|dark|plain", label, scale)`, `sticker`, `progress_bar`,
@@ -75,7 +82,8 @@ each has `handle_key/handle_text/handle_mouse`, `update(dt)`, `draw(surf)`.
 `ui/particles`: `Particles.burst(pos, n, "cap|chip|letter|coin|scrap", …)`. `ui/tween`: `Spring`, `Tween`, `ease`. `ui/logo`: `Logo(pos, unit)`.
 
 `ui/keyboard`: `KeyboardView(design, rect, art=, frow=, legends=)` with `set_design/set_rect/set_colors/set_targets`, `dim`,
-`press/release/tap(code, wrong)/flash(code, color)`, `key_rect`, `code_at`; helpers `design_from_save(save, layout)`,
+`press/release/tap(code, wrong)/flash(code, color)`, `key_rect`, `code_at`, `prewarm()` (the static image is now built
+on construction, not on the first draw); helpers `design_from_save(save, layout)`,
 `layout_of(save)`, `code_for(ch, layout)`, `switch_colors(...)`, `finger_colors(layout)`.
 
 Palettes: menu, boot, lang, blind, play, boss, shop, cashout, victory, gameover, school, results, workshop, stats, howto, options, dark.

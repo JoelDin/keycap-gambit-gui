@@ -9,7 +9,8 @@ What scenes get (DESIGN.md §5)::
     app.run             # current engine.Run or None
     app.fx              # gfx.fx.FX: shake / flash / aberration / pulse / impact / hitstop
     app.toast(text, kind="info" | "good" | "bad" | "money", dur=2.2)
-    app.time            # seconds since start; app.dt the last frame's dt
+    app.time            # seconds since start (animation clock, slow frames clamped); app.dt the last dt
+    app.now             # UNCLAMPED seconds since start: the clock for typing sessions (WPM, timed tests)
     app.mouse           # mouse position on the canvas (logical px)
     app.gui_pref(key) / app.set_gui_pref(key, value)   # save["gui"]: fullscreen, fx_quality, crt, shake
     app.typing_lang, app.music_scale_game()
@@ -145,6 +146,15 @@ class App:
         A.init_mixer()
         pygame.init()
         self.save = Save()
+        try:
+            from .savefix import sanitize
+            repaired = sanitize(self.save)
+            if repaired:
+                print(f"[save] repaired: {', '.join(sorted(set(repaired)))}", file=sys.stderr)
+        except Exception:
+            log_error("save sanitize")
+            if strict():
+                raise
         gui = self.save.data.get("gui")
         if not isinstance(gui, dict):
             gui = {}
@@ -215,6 +225,7 @@ class App:
         self._pending = None
         self.toasts: list = []
         self.time = 0.0
+        self.now = 0.0        # UNCLAMPED seconds since start: use it for typing clocks (WPM, timed tests)
         self.dt = 1 / 60
         self.frames = 0
         self.running = True
@@ -228,9 +239,16 @@ class App:
         elif self.renderer.kind == "soft" and prefer != "soft" and not headless:
             self.toast(tg("gui.soft"), "info", 3.5)
 
+        from .ui import fonts
+        fonts.prewarm()                       # once per process: no glyph hitch on first frames
         from . import scenes
         start = scenes.first_scene(self, args.debug_scene)
         self._activate(start, first=True)
+        # startup garbage out of the way: no long gen-2 collection in the first frames
+        import gc
+        gc.collect()
+        if hasattr(gc, "freeze"):
+            gc.freeze()
 
     # ================================================================ properties
     @property
@@ -297,6 +315,7 @@ class App:
     def _activate(self, scene, first: bool = False) -> None:
         self.scene = scene
         scene.age = 0.0
+        scene.covered = False
         if scene.palette:
             self.palette.set(scene.palette, instant=first)
         self._apply_music(scene)
@@ -308,6 +327,10 @@ class App:
         self.audio.music(scene.music or None, scene.music_scale)
 
     def push(self, overlay) -> None:
+        below = self.top
+        if below is not None:
+            below.covered = True
+        overlay.covered = False
         self.overlays.append(overlay)
         overlay.age = 0.0
         if overlay.palette:
@@ -323,6 +346,7 @@ class App:
             popped.leave()
         top = self.top
         if top is not None:
+            top.covered = False
             if popped is not None and popped.music is not None:
                 below = next((o for o in reversed(self.overlays) if o.music is not None), self.scene)
                 if below is not None:
@@ -599,9 +623,14 @@ class App:
         return None
 
     # ================================================================ frame
-    def step(self, dt: float) -> None:
-        """One frame: events, update, draw, present."""
+    def step(self, dt: float, real_dt: float | None = None) -> None:
+        """One frame: events, update, draw, present.
+
+        ``dt`` drives animation (the main loop clamps it to 1/20 s); ``real_dt`` is the true
+        elapsed time (defaults to ``dt``) and advances ``app.now``, the clock typing sessions use,
+        so slow frames, window drags or GC pauses never shrink typing time."""
         t0 = time.perf_counter()
+        self.now += max(0.0, dt if real_dt is None else real_dt)
         self.dt = dt
         events = pygame.event.get()
         if self._injected:
@@ -762,7 +791,7 @@ class App:
                     dt = self.clock.tick(10) / 1000.0
                 else:                                # with vsync the swap paces us: only a safety cap
                     dt = self.clock.tick(240 if vsync else C.FPS) / 1000.0
-                self.step(min(dt, 1 / 20))
+                self.step(min(dt, 1 / 20), dt)
         except KeyboardInterrupt:
             self._save_on_exit()
         except Exception:

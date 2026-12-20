@@ -33,6 +33,7 @@ class Scene:
     music_scale: float = 1.0
     key_sounds: bool = False
     is_overlay = False
+    covered = False      # True while an overlay is open on top of this scene/overlay (set by the App)
 
     def __init__(self, app):
         self.app = app
@@ -74,7 +75,10 @@ class Scene:
 
 
 class Overlay(Scene):
-    """A scene pushed on top of another (pause, options...). Keeps the palette and music."""
+    """A scene pushed on top of another (pause, options...). Keeps the palette and music.
+
+    While another overlay is open on top, ``self.covered`` is True: skip drawing your panel and
+    hint row then (the App still calls ``draw``; ``resumed()`` is called when it uncovers)."""
 
     palette = None
     music = None
@@ -82,8 +86,14 @@ class Overlay(Scene):
     dim = 165            # alpha of the ink veil over the scene below
 
     def draw_backdrop(self, surf: pygame.Surface, alpha: int | None = None) -> None:
-        """Darken what is below (call first in ``draw``). Fades in with ``age``."""
+        """Darken what is below (call first in ``draw``). Fades in with ``age``.
+
+        Stacked over another overlay (e.g. Keyboard opened from Pause) the veil is at least 85 %
+        ink, so the panel below never bleeds through."""
         a = self.dim if alpha is None else alpha
+        ovs = getattr(self.app, "overlays", [])
+        if self in ovs and ovs.index(self) > 0:
+            a = max(a, 217)
         a = int(a * min(1.0, self.age / 0.15))
         if a > 0:
             D.veil(surf, C.INK, a)

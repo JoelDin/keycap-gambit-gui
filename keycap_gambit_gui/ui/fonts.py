@@ -424,6 +424,37 @@ def draw_cap(surf: pygame.Surface, s: str, x: float, cy: float, size: int, color
     return r
 
 
+_prewarmed: list = []
+PREWARM_SIZES = {"title": (22, 28, 34, 40, 46, 56, 72), "ui": (16, 18, 20, 22, 24, 26, 30),
+                 "mono": (20, 22, 26, 28, 32, 36)}
+PREWARM_CHARS = ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 .,:;!?¡¿'\"-+×=$%/()·…"
+                 "áéíóúñçàèâêôãõüïÁÉÍÓÚÑÇ")
+PREWARM_SYMBOLS = "★☆✓✗⏎⌫⇧⇥♠♥♦♣♞←→↑↓"
+
+
+def prewarm(sizes: dict | None = None, kinds=None, chars: str = PREWARM_CHARS,
+            symbols_too: bool = True) -> None:
+    """Load the font sizes a scene will use and fill their glyph caches (call it behind a loading
+    card, e.g. RunLoading or a transition cover) so the first real frame has no 15-25 ms hitch.
+
+    ``sizes``: {"title": (40, 56), "ui": (22,), ...} (default: the common sizes of every face)."""
+    if sizes is None:
+        if _prewarmed:
+            return
+        _prewarmed.append(True)
+    sizes = sizes or PREWARM_SIZES
+    for kind, ss in sizes.items():
+        if kinds is not None and kind not in kinds:
+            continue
+        for size in ss:
+            f = get(kind, size)
+            f.render(chars, True, (255, 255, 255))          # fills SDL_ttf's glyph cache
+            if symbols_too:
+                measure(PREWARM_SYMBOLS, size, kind)       # cmap / fallback lookups
+    if symbols_too:
+        _system_fonts()
+
+
 def clear_cache() -> None:
     _cache.clear()
     _cache_bytes[0] = 0

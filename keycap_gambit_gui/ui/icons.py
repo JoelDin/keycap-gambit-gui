@@ -445,16 +445,13 @@ def _skull(d, col):
 
 @register_icon("flame")
 def _flame(d, col):
+    # three tongues of uneven height (the middle one tallest, leaning), round base, core low
     col = col or C.TANGERINE
-    pts = []
-    for i in range(40):
-        t = i / 40 * 2 * math.pi
-        r = 0.36 * (1 - 0.5 * math.sin(t) ** 9) if math.sin(t) > 0 else 0.36
-        x = 0.5 + math.cos(t) * 0.34
-        y = 0.62 - math.sin(t) * r * (2.2 if math.sin(t) > 0 else 0.8)
-        pts.append((x + (0.06 * math.sin(t * 2)) * (math.sin(t) > 0), y))
-    d.poly(pts, col)
-    d.ellipse(0.36, 0.52, 0.28, 0.36, (255, 211, 77))
+    d.poly([(0.5, 0.96), (0.3, 0.92), (0.16, 0.8), (0.12, 0.63), (0.17, 0.47), (0.25, 0.3), (0.31, 0.45),
+            (0.36, 0.42), (0.42, 0.26), (0.52, 0.13), (0.6, 0.02), (0.63, 0.18), (0.66, 0.33), (0.72, 0.44),
+            (0.81, 0.36), (0.87, 0.54), (0.87, 0.72), (0.78, 0.88), (0.64, 0.95)], col)
+    d.poly([(0.5, 0.92), (0.37, 0.88), (0.3, 0.77), (0.33, 0.64), (0.42, 0.55), (0.5, 0.42), (0.55, 0.56),
+            (0.64, 0.64), (0.69, 0.76), (0.63, 0.88)], (255, 211, 77))
 
 
 @register_icon("check")
@@ -526,11 +523,14 @@ def _dice(d, col):
 
 @register_icon("boss")
 def _boss(d, col):
+    # the house boss: a red keycap wearing a brass crown (no faces: DESIGN §3)
     col = col or C.SIGNAL
-    d.circle(0.5, 0.5, 0.42, col)
-    d.poly([(0.2, 0.36), (0.44, 0.46), (0.22, 0.5)], K)
-    d.poly([(0.8, 0.36), (0.56, 0.46), (0.78, 0.5)], K)
-    d.arc(0.5, 0.82, 0.2, 0.5, 2.6, K, 0.06)
+    d.poly([(0.22, 0.36), (0.2, 0.1), (0.36, 0.23), (0.5, 0.04), (0.64, 0.23), (0.8, 0.1), (0.78, 0.36)], C.BRASS)
+    d.circle(0.5, 0.06, 0.05, C.BRASS)
+    d.rect(0.1, 0.34, 0.8, 0.6, C.shade(col, 0.62), 0.1)
+    d.rect(0.19, 0.36, 0.62, 0.44, col, 0.08)
+    d.line([(0.28, 0.45), (0.56, 0.45)], C.shade(col, 1.35), 0.05)
+    d.poly([(0.5, 0.5), (0.6, 0.6), (0.5, 0.7), (0.4, 0.6)], K)        # a suit diamond as the legend
 
 
 @register_icon("arrow_up")
