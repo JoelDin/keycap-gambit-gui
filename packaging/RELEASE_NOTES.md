@@ -2,10 +2,10 @@
 
 | System | File |
 |---|---|
-| **Windows** 10/11 | `KeycapGambit-…-windows-x64.zip` → unzip → `KeycapGambit.exe` |
-| **macOS** Apple Silicon (M1–M4) | `KeycapGambit-…-macos-arm64.zip` |
-| **macOS** Intel | `KeycapGambit-…-macos-x64.zip` |
-| **Linux** x64 | `KeycapGambit-…-linux-x64.tar.gz` → `KeycapGambit` |
+| **Windows** 10/11 | `KeycapGambit-windows-x64.zip` → unzip → `KeycapGambit.exe` |
+| **macOS** Apple Silicon (M1–M4) | `KeycapGambit-macos-arm64.zip` |
+| **macOS** Intel | `KeycapGambit-macos-x64.zip` |
+| **Linux** x64 | `KeycapGambit-linux-x64.tar.gz` → `KeycapGambit` |
 
 No Python needed. Your progress is shared with the terminal edition.
 

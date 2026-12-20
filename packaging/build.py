@@ -1,6 +1,6 @@
 """Build the downloadable game for this OS with PyInstaller and pack it for a GitHub release.
 
-    python packaging/build.py            ->  packaging/dist/KeycapGambit-<version>-<os>-<arch>.<ext>
+    python packaging/build.py            ->  packaging/dist/KeycapGambit-<os>-<arch>.<ext>
 
 Windows: one KeycapGambit.exe. macOS: KeycapGambit.app in a zip. Linux: one KeycapGambit binary in a
 .tar.gz (keeps the executable bit). Needs: pip install . pyinstaller pillow
@@ -64,7 +64,7 @@ def pyinstaller(osname: str) -> str:
 
 def pack(built: str, osname: str, arch: str, ver: str) -> str:
     os.makedirs(DIST, exist_ok=True)
-    stem = f"{NAME}-{ver}-{osname}-{arch}"
+    stem = f"{NAME}-{osname}-{arch}"           # no version: README links to releases/latest/download/<file>
     if osname == "windows":
         dest = os.path.join(DIST, stem + ".zip")
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:

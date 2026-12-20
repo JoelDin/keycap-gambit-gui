@@ -19,7 +19,18 @@ absurdos y vence a ocho jefes. Luego aprende a escribir bien en la escuela, o es
 
 </div>
 
-**Pruébalo en una línea** (Python 3.9+):
+**Descárgalo y juega** (no hace falta Python):
+
+<p align="center">
+<a href="https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-windows-x64.zip"><img src="https://img.shields.io/badge/Windows-e8b04b?style=for-the-badge&labelColor=130f1c" alt="Windows"></a>
+<a href="https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-macos-arm64.zip"><img src="https://img.shields.io/badge/macOS%20Apple%20Silicon-f4e8cc?style=for-the-badge&labelColor=130f1c" alt="macOS Apple Silicon"></a>
+<a href="https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-macos-x64.zip"><img src="https://img.shields.io/badge/macOS%20Intel-8d81a0?style=for-the-badge&labelColor=130f1c" alt="macOS Intel"></a>
+<a href="https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-linux-x64.tar.gz"><img src="https://img.shields.io/badge/Linux-7cf2b0?style=for-the-badge&labelColor=130f1c" alt="Linux"></a>
+</p>
+
+<sub>Todas las versiones en la <a href="https://github.com/JoelDin/keycap-gambit-gui/releases">página de Releases</a>. La primera vez el sistema pregunta una vez, porque el juego no está firmado con un certificado de pago: mira <a href="#descarga">cómo abrirlo</a>.</sub>
+
+O, si tienes Python 3.9+, **en una línea**:
 
 ```bash
 pipx install git+https://github.com/JoelDin/keycap-gambit-gui && keycap-gambit-gui
@@ -126,6 +137,20 @@ Escribe en cualquier momento en estas pantallas para oír el switch y ver bajar 
 </table>
 
 ## Instalación
+
+### Descarga
+
+| Sistema | Archivo | Cómo abrirlo la primera vez |
+|---|---|---|
+| **Windows** 10/11 | [`KeycapGambit-windows-x64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-windows-x64.zip) | Descomprime y abre `KeycapGambit.exe`. Si sale «Windows protegió su PC»: **Más información → Ejecutar de todas formas**. |
+| **macOS** M1–M4 | [`KeycapGambit-macos-arm64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-macos-arm64.zip) | Descomprime, arrástralo a Aplicaciones y haz **clic derecho → Abrir → Abrir**. O Ajustes del Sistema → Privacidad y seguridad → **Abrir igualmente**. |
+| **macOS** Intel | [`KeycapGambit-macos-x64.zip`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-macos-x64.zip) | Igual. |
+| **Linux** x64 | [`KeycapGambit-linux-x64.tar.gz`](https://github.com/JoelDin/keycap-gambit-gui/releases/latest/download/KeycapGambit-linux-x64.tar.gz) | `tar xzf KeycapGambit-linux-x64.tar.gz` y ejecuta `./KeycapGambit`. |
+
+Va todo dentro: Python, los sonidos y las fuentes. Tu progreso se comparte con la
+[versión de terminal](https://github.com/JoelDin/keycap-gambit).
+
+### Con Python
 
 Necesitas **Python 3.9 o superior**. Con [pipx](https://pipx.pypa.io):
 
