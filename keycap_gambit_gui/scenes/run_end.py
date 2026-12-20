@@ -28,6 +28,7 @@ def stats_rows(run) -> list:
 
 def draw_stats(surf, run, rect, age, fill=C.CREAM, ink=C.INK) -> None:
     r = pygame.Rect(rect)
+    r.h = max(r.h, 22 + 5 * 42 + 16)
     D.panel(surf, r, fill=fill, shadow=7, radius=5, ticket=True)
     for i, (label, val) in enumerate(stats_rows(run)):
         k = ease("out_back", (age - 0.4 - i * 0.12) / 0.3)
@@ -86,10 +87,14 @@ class GameOverScene(Scene):
         go_menu(self.app, "play", "ink")
 
     def on_key(self, key, mods):
+        if self.age < 0.6:
+            return
         if key in ("ENTER", "ESC"):
             self.leave_to_menu()
 
     def on_mouse(self, kind, pos, button):
+        if self.age < 0.6:
+            return
         if kind == "down" and button == 1 and self.btn.collidepoint(pos):
             self._down = True
             self.press.target = 1.0
@@ -110,12 +115,12 @@ class GameOverScene(Scene):
         fonts.draw(surf, t("over.reached", a=run.ante, r=run.round), (C.W // 2, 168), 30, C.CREAM, "ui", "midtop")
         D.icon(surf, "skull", (C.W // 2 - 200, 222), 40, angle=math.sin(self.age * 2) * 8)
         fonts.draw(surf, t("over.killer", name=self.killer), (C.W // 2, 208), 28, C.BRASS, "ui", "midtop")
-        draw_stats(surf, run, pygame.Rect(C.W // 2 - 260, 262, 520, 226), self.age)
-        draw_unlocks(surf, self.new, 530, self.age)
+        draw_stats(surf, run, pygame.Rect(C.W // 2 - 260, 258, 520, 248), self.age)
+        draw_unlocks(surf, self.new, 548, self.age)
         if self.age > 0.6:
             key, text = (R.split_hint(t("over.continue")) or [("Enter", "")])[0]
-            D.keycap(surf, self.btn, C.CREAM, text.upper(), C.INK, depth=9, press=self.press.value, shadow=6, size=24,
-                     kind="title", sub=key)
+            D.keycap(surf, self.btn, C.CREAM, text, C.INK, depth=9, press=self.press.value, shadow=6, size=26,
+                     sub=key)
         self.fx.draw(surf)
 
 
@@ -193,8 +198,8 @@ class VictoryScene(Scene):
         R.stamp(surf, t("win.title"), (C.W // 2, 196), 54, C.BRASS, angle=-3, k=k)
         fonts.draw(surf, t("win.sub"), (C.W // 2, 254), 28, C.CREAM, "ui", "midtop")
         if run:
-            draw_stats(surf, run, pygame.Rect(C.W // 2 - 260, 300, 520, 226), self.age)
-        draw_unlocks(surf, self.new, 562, self.age)
+            draw_stats(surf, run, pygame.Rect(C.W // 2 - 260, 290, 520, 248), self.age)
+        draw_unlocks(surf, self.new, 572, self.age)
         parts = R.split_hint(t("win.endless"))
         labels = {"endless": parts[0] if parts else ("Enter", ""), "menu": parts[1] if len(parts) > 1 else ("Esc", "")}
         for k2, r in self.btns.items():

@@ -163,12 +163,12 @@ class TestRunFlow(unittest.TestCase):
         self.assertEqual(play.session.typed[:2], [words[0], words[1][:2]])
         self.assertEqual(play.session.idx, 1)
         self.assertEqual(play.state, "typing")
-        self.assertAlmostEqual(play.session.elapsed(app.time), el, places=3)
+        self.assertAlmostEqual(play.session.elapsed(play.now), el, places=3)
         pump(app, 60)
-        self.assertAlmostEqual(play.session.elapsed(app.time), el, places=3)   # still frozen
+        self.assertAlmostEqual(play.session.elapsed(play.now), el, places=3)   # still frozen
         text(app, words[1][2:3], every=1)
         pump(app, 30)
-        self.assertGreater(play.session.elapsed(app.time), el)                  # runs again
+        self.assertGreater(play.session.elapsed(play.now), el)                  # runs again
         # abandon (asks first)
         runs = app.save["stats"]["runs"]
         key(app, "ESC")
@@ -188,7 +188,7 @@ class TestRunFlow(unittest.TestCase):
         play = PlayScene(app)
         for ch in play.session.words[0] + " " + play.session.words[1][:3]:
             play.typing(ch)
-        app.time += 4.0
+        app.now += 4.0                                # 4 s of typing on the typing clock
         play.save_point()
         snap = app.save.saved_run()
         self.assertEqual(set(snap), {"phase", "run", "shop", "hand"})
@@ -216,11 +216,18 @@ class TestRunFlow(unittest.TestCase):
         self.assertNotIn(play.state, ("ready", "typing"))
         key(app, "ENTER")
         self.assertTrue(until(app, lambda: play.state == "result"))
+        self.assertEqual(play.outcome, "lost")
         if play.outcome == "lost":
             pump(app, 30)
             key(app, "ENTER")
             self.assertTrue(until(app, lambda: type(app.scene).__name__ == "GameOverScene"))
             self.assertIsNone(app.save.saved_run())
+            over = app.scene
+            key(app, "ENTER")                          # too early: a stray key can't skip the screen
+            self.assertIs(app.scene, over)
+            pump(app, 50)
+            key(app, "ENTER")
+            self.assertTrue(until(app, lambda: type(app.scene).__name__ == "MenuScene"))
         app.close()
 
     def test_every_debug_scene_draws(self):

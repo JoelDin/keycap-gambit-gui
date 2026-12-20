@@ -32,7 +32,7 @@ class BlindSelectScene(Scene):
         self.palette = "boss" if run.blind_idx == 2 else "blind"
         self.ledger = R.Ledger(app)
         x0 = MAIN_X + (MAIN_W - (3 * CARD_W + 2 * CARD_GAP)) // 2
-        self.cards = [pygame.Rect(x0 + i * (CARD_W + CARD_GAP), 104, CARD_W, CARD_H) for i in range(3)]
+        self.cards = [pygame.Rect(x0 + i * (CARD_W + CARD_GAP), 124, CARD_W, CARD_H) for i in range(3)]
         self.lifts = [Spring(0.0, 300, 16) for _ in range(3)]
         self.press = Spring(0.0, 700, 26)
         self.pause_press = Spring(0.0, 700, 26)
@@ -119,8 +119,9 @@ class BlindSelectScene(Scene):
             return
         run = self.app.run
         self.ledger.draw(surf)
-        R.title(surf, f"ANTE {R.ante_text(run)}", (MAIN_X + 10, 14), 40, C.BRASS)
-        fonts.draw(surf, f"{t('play.round')} {run.round}", (MAIN_X + 300, 28), 26, C.SMOKE, "ui")
+        tr = R.title(surf, f"ANTE {R.ante_text(run)}", (MAIN_X + 10, 14), 40, C.BRASS)
+        fonts.draw(surf, f"{t('play.round')} {run.round}", (tr.right + 16, tr.bottom - 6), 26, C.SMOKE, "ui",
+                   "bottomleft")
         D.keycap(surf, self.pause_rect, C.shade(C.CREAM, 0.92), tg("run.pause"), C.INK, depth=7,
                  press=self.pause_press.value, shadow=4, size=22, sub="Esc")
         for i in range(3):
@@ -181,13 +182,19 @@ class BlindSelectScene(Scene):
         if done:
             R.stamp(surf, t("blind.done"), (base.centerx, base.centery + 20), 30, C.MINT, angle=12)
         elif i == cur:
-            fonts.draw(surf, t("blind.current"), (base.centerx, base.y - 8 - int(18 * lift)), 22, C.BRASS, "title",
-                       "midbottom", shadow=C.INK, shadow_offset=(0, 2))
+            # a brass tab clipped to the top of the card
+            lab = t("blind.current").upper()
+            tw = fonts.measure(lab, 20, "title")[0] + 28
+            tab = pygame.Rect(0, 0, tw, 32)
+            tab.midbottom = (base.centerx + 5, base.y + 12 - int(18 * lift))
+            D.sticker(surf, tab, fill=C.BRASS, angle=-3, text=lab, size=20, color=C.INK)
 
     def _draw_boss(self, surf):
         run = self.app.run
         lines = run.boss_desc_lines(self.boss)
-        r = pygame.Rect(MAIN_X + 30, 534, MAIN_W - 60, 54 + 30 * len(lines))
+        r = pygame.Rect(MAIN_X + 30, 542, MAIN_W - 60, 54 + 30 * len(lines))
+        if r.bottom > self.pause_rect.y - 8:   # long boss text: keep clear of the pause key
+            r.w = self.pause_rect.x - 16 - r.x
         D.panel(surf, r, fill=C.OXBLOOD if run.blind_idx == 2 else C.LACQUER, shadow=6, radius=6)
         D.icon(surf, "skull", (r.x + 44, r.y + 44), 58, angle=math.sin(self.age * 2) * 5)
         fonts.draw(surf, run.boss_name(self.boss).upper(), (r.x + 88, r.y + 14), 26, C.BRASS, "title",

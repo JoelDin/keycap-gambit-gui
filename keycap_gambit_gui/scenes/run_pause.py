@@ -28,9 +28,9 @@ class PauseOverlay(Overlay):
         self.k = Spring(0.0, 420, 22)
         self.k.target = 1.0
         self.confirm = False
-        self.box = pygame.Rect(0, 0, 500, 520)
+        self.box = pygame.Rect(0, 0, 520, 540)
         self.box.center = (C.W // 2, C.H // 2)
-        self.menu = Menu(self._items(), (self.box.x + 50, self.box.y + 64), width=400, item_h=56, gap=12, audio=app.audio,
+        self.menu = Menu(self._items(), (self.box.x + 60, self.box.y + 64), width=400, item_h=56, gap=12, audio=app.audio,
                          align="left", size=28, nudge=10, wrap=True)
 
     def _items(self):
@@ -118,6 +118,9 @@ class PauseOverlay(Overlay):
 
     def draw(self, surf):
         self.draw_backdrop(surf)
+        ovs = getattr(self.app, "overlays", [])
+        if getattr(self, "covered", bool(ovs) and ovs[-1] is not self):
+            return   # Hands / Keyboard / Options is open on top: only the veil stays
         k = self.k.value
         r = self.box.move(0, int((1 - k) * 80))
         D.panel(surf, r, fill=C.LACQUER, shadow=8, radius=8, header=t("pause.title"))
@@ -127,7 +130,8 @@ class PauseOverlay(Overlay):
                        (r.right - 16, r.y + 20), 22, C.SMOKE, "ui", "midright")
         if k > 0.97:
             self.menu.draw(surf)
-        R.hint(surf, [("↑↓", ""), ("Enter", ""), ("Esc", t("pause.resume"))], (C.W // 2, r.bottom + 34))
+        items = [(key, lab) for key, lab in R.split_hint(t("menu.hint")) if key and lab]
+        R.hint(surf, items + [("Esc", t("pause.resume"))], (C.W // 2, r.bottom - 14))
 
 
 class HandsOverlay(Overlay):
@@ -152,7 +156,7 @@ class HandsOverlay(Overlay):
         self.k.update(dt)
 
     def draw(self, surf):
-        self.draw_backdrop(surf, 190)
+        self.draw_backdrop(surf, 238)
         run = self.app.run
         r = pygame.Rect(0, 0, 680, 540)
         r.center = (C.W // 2, C.H // 2 + int((1 - self.k.value) * 80))
@@ -214,7 +218,7 @@ class KeyboardOverlay(Overlay):
         self.board.update(dt)
 
     def draw(self, surf):
-        self.draw_backdrop(surf, 200)
+        self.draw_backdrop(surf, 238)
         run = self.app.run
         oy = int((1 - self.k.value) * 60)
         R.title(surf, t("kb." + run.kb.id).upper(), (C.W // 2, 40 + oy), 40, R.deck_color(run.kb.id), "midtop")

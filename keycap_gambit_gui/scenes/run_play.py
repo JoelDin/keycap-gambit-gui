@@ -35,7 +35,7 @@ TEXT = pygame.Rect(MAIN_X, 196, MAIN_W, 160)
 BOARD = pygame.Rect(MAIN_X, 372, MAIN_W, 306)
 FONT = 30
 LINE_H = 46
-SLIDE = 262              # how far the keyboard slides down during the count
+SLIDE = C.H - 372 + 30   # the keyboard slides fully off screen during the count
 STEP_COLORS = {"base": (C.PLUM, C.CREAM), "chips": (C.COBALT, C.CREAM), "mult": (C.SIGNAL, C.CREAM),
                "xmult": (C.OXBLOOD, C.CREAM), "money": (C.BRASS, C.INK), "acc": (C.CREAM, C.INK),
                "info": (C.MINT, C.INK)}
@@ -168,7 +168,8 @@ class PlayScene(Scene):
     # ================================================================ save / restore (as the terminal)
     @property
     def now(self) -> float:
-        return self.app.time
+        """The typing clock: the app's uncapped monotonic seconds (falls back to the animation clock)."""
+        return getattr(self.app, "now", self.app.time)
 
     def restore_hand(self, hand: dict) -> bool:
         """Put back the hand that was being typed when the run was saved."""
@@ -603,6 +604,7 @@ class PlayScene(Scene):
             tile_c, tile_m = self._tile_rects()
             if st.kind == "base":
                 self.hand_name = st.label
+                self.hand_base = (st.chips, st.mult)
                 audio.play("select")
                 self.chips_pop.kick(0.3)
                 self.mult_pop.kick(0.3)
@@ -696,8 +698,11 @@ class PlayScene(Scene):
                 self.outcome = "won"
                 audio.play("win")
                 self.app.fx.flash(0.18, C.MINT)
-                self.fx.burst((MAIN_X + MAIN_W // 2, 300), 60, "scrap", colors=[C.MINT, C.BRASS, C.CREAM, C.TEAL],
-                              speed=(250, 700), angle=(-170, -10), gravity=700, life=(1.0, 1.8))
+                card = self._card_rect()
+                for x0, ang in ((card.x + 16, (-160, -100)), (card.right - 16, (-80, -20))):
+                    # confetti pops out of the card's top corners and falls away, never over the numbers
+                    self.fx.burst((x0, card.y + 4), 30, "scrap", colors=[C.MINT, C.BRASS, C.CREAM, C.TEAL],
+                                  speed=(260, 620), angle=ang, gravity=900, life=(0.7, 1.1))
             elif run.hands_left <= 0:
                 self.outcome = "lost"
                 audio.play("lose")
@@ -768,7 +773,12 @@ class PlayScene(Scene):
         return pygame.Rect(28, 540, 244, 56)
 
     def _total_pos(self):
-        return (996, 404)
+        card = self._card_rect()
+        return (card.centerx, card.y + 262)
+
+    @staticmethod
+    def _card_rect():
+        return pygame.Rect(MAIN_X + 560, 150, MAIN_W - 560, 404)
 
     def _word_pos(self, i):
         """Centre of word ``i`` on screen (for floaters), or None if it's scrolled away."""
@@ -934,12 +944,14 @@ class PlayScene(Scene):
             col = C.SIGNAL if tl < 6 else C.BRASS
             pulse = 1 + (0.08 * math.sin(self.age * 14) if tl < 6 and s.started else 0)
             D.icon(surf, "clock", (x + 16, y + 20), int(30 * pulse))
-            r = fonts.draw(surf, f"{tl:4.1f}s", (x + 38, y), 36, col, "title", shadow=C.INK, shadow_offset=(0, 3))
+            r = fonts.draw(surf, f"{tl:4.1f}", (x + 38, y), 36, col, "title", shadow=C.INK, shadow_offset=(0, 3))
+            r = fonts.draw(surf, "s", (r.right + 3, y + 12), 22, C.SMOKE, "ui")
             bar = pygame.Rect(x, y + 44, 150, 8)
             D.progress_bar(surf, bar, tl / max(1e-6, s.time_limit or 1), fill=col)
         else:
-            r = fonts.draw(surf, f"{s.elapsed(now):4.1f}s", (x, y), 36, C.CREAM, "title", shadow=C.INK,
+            r = fonts.draw(surf, f"{s.elapsed(now):4.1f}", (x, y), 36, C.CREAM, "title", shadow=C.INK,
                            shadow_offset=(0, 3))
+            r = fonts.draw(surf, "s", (r.right + 3, y + 12), 22, C.SMOKE, "ui")
         if self.resume_elapsed is not None:
             r = fonts.draw(surf, tg("run.frozen"), (r.right + 10, y + 12), 22, C.TEAL, "ui")
         r = fonts.draw(surf, f"{s.idx}/{len(s.words)}", (r.right + 26, y + 6), 28, C.SMOKE, "title")
@@ -1159,7 +1171,7 @@ class PlayScene(Scene):
             fonts.draw(surf, val, pr.center, 22, ink, "title", "center")
         surf.set_clip(old)
         # the hand card: how you typed, then the total
-        card = pygame.Rect(MAIN_X + 560, 150, MAIN_W - 560, 404)
+        card = self._card_rect()
         D.panel(surf, card, fill=C.LACQUER, shadow=7, radius=6)
         fonts.draw(surf, tg("run.hand").upper(), (card.x + 20, card.y + 14), 20, C.SMOKE, "title")
         if self.end_reason in ("sudden", "timeout"):
@@ -1167,22 +1179,50 @@ class PlayScene(Scene):
             fonts.draw(surf, fonts.clip(msg, 22, card.w - 40), (card.right - 18, card.y + 16), 22, C.SIGNAL, "ui",
                        "topright")
         stats = [(str(int(round(r.wpm))), t("play.wpm")), (f"{int(round(r.accuracy * 100))}%", t("play.acc")),
-                 (f"{r.elapsed:.1f}s", tg("run.time")), (f"{len(r.correct_words)}/{r.total_words}", tg("run.words"))]
+                 (f"{r.elapsed:.1f}", tg("run.time")), (f"{len(r.correct_words)}/{r.total_words}", tg("run.words"))]
         cw = (card.w - 40) // 4
         for n, (v, lab) in enumerate(stats):
             x = card.x + 20 + n * cw + cw // 2
-            fonts.draw(surf, v, (x, card.y + 52), fonts.fit_size(v, 30, cw - 8, "title"), C.BRASS if n == 0 else C.CREAM, "title", "midtop",
-                       shadow=C.INK, shadow_offset=(0, 3))
+            col = C.BRASS if n == 0 else C.CREAM
+            if n == 2:   # seconds: the unit in the UI font, lowercase
+                fs = fonts.fit_size(v + "0", 30, cw - 8, "title")
+                vw = fonts.measure(v, fs, "title")[0]
+                uw = fonts.measure("s", max(18, int(fs * 0.7)), "ui")[0] + 3
+                vr = fonts.draw(surf, v, (x - (vw + uw) // 2, card.y + 52), fs, col, "title", shadow=C.INK,
+                                shadow_offset=(0, 3))
+                fonts.draw(surf, "s", (vr.right + 3, vr.bottom - 2), max(18, int(fs * 0.7)), C.SMOKE, "ui", "bottomleft")
+            else:
+                fonts.draw(surf, v, (x, card.y + 52), fonts.fit_size(v, 30, cw - 8, "title"), col, "title", "midtop",
+                           shadow=C.INK, shadow_offset=(0, 3))
             fonts.draw(surf, lab, (x, card.y + 92), 20, C.SMOKE, "ui", "midtop")
         if self.hand_name:
             fs = fonts.fit_size(self.hand_name, 30, card.w - 40, "title")
-            fonts.draw(surf, self.hand_name, (card.centerx, card.y + 130), fs, C.BRASS, "title", "midtop",
+            fonts.draw(surf, self.hand_name, (card.centerx, card.y + 128), fs, C.BRASS, "title", "midtop",
                        shadow=C.INK, shadow_offset=(0, 3))
+        if self.hand_name and self.state == "scoring":
+            # while the receipt prints: what this hand is, and what it is worth before the bonuses
+            run = self.app.run
+            hid = run.classify(r)
+            desc = t("handd." + hid, w=run.fast_threshold())
+            for j, ln in enumerate(fonts.wrap(desc, 22, card.w - 60, "ui")[:2]):
+                fonts.draw(surf, ln, (card.centerx, card.y + 172 + j * 26), 22, C.SMOKE, "ui", "midtop")
+            chips, mult = getattr(self, "hand_base", (0, 0))
+            tw, th = 116, 62
+            tc = pygame.Rect(0, 0, tw, th)
+            tc.midright = (card.centerx - 24, card.y + 272)
+            tm = pygame.Rect(0, 0, tw, th)
+            tm.midleft = (card.centerx + 24, card.y + 272)
+            D.tile(surf, tc, R.num(chips), "chips", size=30)
+            D.tile(surf, tm, fmt_mult(round(mult, 2)), "mult", size=30)
+            fonts.draw(surf, "×", (card.centerx, card.y + 272), 30, C.CREAM, "title", "center")
         # the equation, then the total
         cx, cy = self._total_pos()
         eq = f"{R.num(bd.chips)} × {fmt_mult(round(bd.mult, 2))} × {bd.acc_factor:.2f}"
+        stamped = self.state == "result" and self.outcome in ("won", "lost")
         if self.state in ("total", "result"):
-            fonts.draw(surf, eq, (cx, card.y + 186), 26, C.SMOKE, "title", "midtop")
+            if not stamped:
+                fonts.draw(surf, eq, (cx, card.y + 186), fonts.fit_size(eq, 26, card.w - 40, "title"), C.SMOKE,
+                           "title", "midtop")
             el = self.now - (self.total_t or self.now)
             sp = 0.45 if self.fast else 1.0
             k = clamp(el / (0.28 * sp))
@@ -1208,9 +1248,9 @@ class PlayScene(Scene):
         if self.state == "result":
             k = clamp((self.age - self.result_t) / 0.3)
             if self.outcome == "won":
-                R.stamp(surf, t("play.won"), (cx, card.y + 150), 30, C.MINT, angle=-5, k=k)
+                R.stamp(surf, t("play.won"), (cx + 36, cy - 54), 26, C.MINT, angle=-8, k=k)
             elif self.outcome == "lost":
-                R.stamp(surf, t("play.lost"), (cx, card.y + 150), 26, C.SIGNAL, angle=-4, k=k)
+                R.stamp(surf, t("play.lost"), (cx + 36, cy - 54), 24, C.SIGNAL, angle=-8, k=k)
             label = {"won": t("play.hint_won"), "lost": t("play.hint_lost")}.get(self.outcome, t("play.hint_next"))
             key, text = (R.split_hint(label) or [("Enter", label)])[0]
             br = pygame.Rect(card.x + 40, card.bottom - 76, card.w - 80, 60)
@@ -1224,6 +1264,8 @@ class PlayScene(Scene):
             self.buttons.pop("go", None)
 
     def _draw_hint(self, surf):
+        if getattr(self, "covered", False):
+            return   # an overlay (pause...) has its own hint row
         run = self.app.run
         if self.state == "ready":
             h = t("play.hint_ready", n=run.discards_left)
@@ -1237,10 +1279,7 @@ class PlayScene(Scene):
             h = t("play.hint_lost")
         else:
             h = t("play.hint_next")
-        r = R.hint(surf, h, (MAIN_X + MAIN_W // 2, C.H - 6))
-        if self.board_slide.value > 40:
-            D.veil(surf, C.INK, 200, r.inflate(24, 10))
-            R.hint(surf, h, (MAIN_X + MAIN_W // 2, C.H - 6))
+        R.hint(surf, h, (MAIN_X + MAIN_W // 2, C.H - 6))
 
 
 # ================================================================== debug / harness
@@ -1256,7 +1295,7 @@ def _debug(app, autotype=None, finish=None, resume=False, **kw):
         s = sc.session
         for ch in " ".join(s.words[:4]) + " " + s.words[4][:2]:
             sc.typing(ch)
-        app.time += 6.4
+        sc.session.start -= 6.4
         sc.save_point()
         snap = app.save.saved_run()
         return PlayScene(app, snap["hand"])

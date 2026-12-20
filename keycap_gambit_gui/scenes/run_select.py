@@ -238,9 +238,16 @@ class KeyboardSelectScene(Scene):
             if sel:
                 pygame.draw.rect(surf, C.BRASS, rr.inflate(12, 12), 3, 10)
             name = t("kb." + kb.id)
-            fs = fonts.fit_size(name, 20, r.w + 14, "ui", 14)
-            fonts.draw(surf, name, (r.centerx, r.bottom + 12), fs,
-                       C.CREAM if sel else (C.SMOKE if un else C.shade(C.SMOKE, 0.7)), "ui", "midtop")
+            ncol = C.CREAM if sel else (C.SMOKE if un else C.shade(C.SMOKE, 0.7))
+            if fonts.measure(name, 20, "ui")[0] <= r.w + 14:
+                fonts.draw(surf, name, (r.centerx, r.bottom + 12), 20, ncol, "ui", "midtop")
+            else:   # long names ("Machine à Écrire") go on two lines
+                lines = fonts.wrap(name, 18, r.w + 14, "ui")
+                if len(lines) > 2:
+                    lines = [lines[0], fonts.clip(" ".join(lines[1:]), 18, r.w + 14)]
+                for j, ln in enumerate(lines):
+                    fonts.draw(surf, fonts.clip(ln, 18, r.w + 18), (r.centerx, r.bottom + 8 + j * 19), 18, ncol,
+                               "ui", "midtop")
         self._draw_card(surf)
         self._draw_play(surf)
         self.board.draw(surf)
@@ -316,7 +323,7 @@ def _debug_run(app, kb="redmech", **kw):
 
 def _loading(app):
     _debug_run(app)
-    return R.RunLoading(app, f"ANTE 1 · {t('kb.redmech')}", lambda: None, duration=60)
+    return R.RunLoading(app, f"ANTE 1 · {t('kb.redmech')}", lambda: None, duration=4)
 
 
 DEBUG_SCENES = {

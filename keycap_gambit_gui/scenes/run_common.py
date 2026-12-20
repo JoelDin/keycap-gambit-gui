@@ -434,6 +434,7 @@ class Ledger:
         self.money_shown = float(run.money) if run else 0.0
         self.money_last = run.money if run else 0
         self.money_pop = Spring(1.0, 520, 14)
+        self.money_target = None   # set to count towards a value other than run.money (the cash-out)
         self.fx = Particles(200)
 
     def money_rect(self) -> pygame.Rect:
@@ -451,9 +452,10 @@ class Ledger:
                 self.fx.burst((mr.centerx, mr.centery), 8, "coin", speed=(120, 300), angle=(-160, -20),
                               size=(14, 20), gravity=900)
             self.money_last = run.money
-        self.money_shown += (run.money - self.money_shown) * (1 - math.exp(-10 * dt))
-        if abs(run.money - self.money_shown) < 0.05:
-            self.money_shown = float(run.money)
+        goal = run.money if self.money_target is None else self.money_target
+        self.money_shown += (goal - self.money_shown) * (1 - math.exp(-10 * dt))
+        if abs(goal - self.money_shown) < 0.05:
+            self.money_shown = float(goal)
         self.money_pop.update(dt)
         self.fx.update(dt)
 
@@ -492,11 +494,13 @@ class Ledger:
             lvl = run.hand_levels[hid]
             c, m = KC.hand_values(hid, lvl)
             up = lvl > 1
-            fonts.draw(surf, fonts.clip(t("hand." + hid), 22, 118), (r.x + 18, y), 22,
+            name = t("hand." + hid)
+            fs = fonts.fit_size(name, 22, 130, "ui", min_size=16)
+            fonts.draw(surf, fonts.clip(name, fs, 130), (r.x + 16, y + (22 - fs) // 2), fs,
                        C.BRASS if up else C.CREAM, "ui")
-            fonts.draw(surf, str(lvl), (r.x + 146, y), 20, C.BRASS if up else C.SMOKE, "ui", "midtop")
-            chip = pygame.Rect(r.x + 160, y - 1, 46, 26)
-            mul = pygame.Rect(r.x + 212, y - 1, 46, 26)
+            fonts.draw(surf, str(lvl), (r.x + 156, y), 20, C.BRASS if up else C.SMOKE, "ui", "midtop")
+            chip = pygame.Rect(r.x + 168, y - 1, 44, 26)
+            mul = pygame.Rect(r.x + 216, y - 1, 44, 26)
             D.rrect(surf, C.COBALT, chip, 4)
             D.rrect(surf, C.SIGNAL, mul, 4)
             fonts.draw(surf, str(c), chip.center, 20, C.CREAM, "ui", "center")
@@ -559,33 +563,42 @@ class RunLoading(Scene):
         if kind == "up" and self.age > 0.4:
             self.finish()
 
+    # the sizes the play / shop / cash-out screens draw with (warmed behind the card: no first-frame hitch)
+    WARM = {"title": (18, 20, 22, 24, 26, 28, 30, 32, 36, 40, 54, 64), "ui": (18, 20, 22, 24, 26, 28),
+            "mono": (30,)}
+
     def update(self, dt):
+        if not getattr(self, "_warm", False) and self.age > 0.1:
+            self._warm = True   # after the first frames, so the card is already on screen
+            fonts.prewarm(self.WARM)
         if self.progress() >= 1.0:
             self.finish()
 
     def draw(self, surf):
         cx = C.W // 2
-        # the dealt fan of keycaps
-        n = len(self.caps)
+        # the dealt keycaps: KEYCAP over GAMBIT, two gently curved rows, every cap clear of its neighbour
+        cw, ch, pitch = 62, 66, 72
         for i, cap in enumerate(self.caps):
             k = ease("out_back", (self.age - cap["delay"]) / 0.45)
             if k <= 0:
                 continue
-            a = -40 + 80 * i / (n - 1)
-            rad = math.radians(a - 90)
-            tx, ty = cx + math.cos(rad) * 260, 420 + math.sin(rad) * 260
+            row, j = divmod(i, 6)
+            off = j - 2.5
+            a = off * 3.0
+            tx, ty = cx + off * pitch, 118 + row * 88 + off * off * 2.4
             sx, sy = cx, C.H + 120
             x, y = sx + (tx - sx) * k, sy + (ty - sy) * k
             face = cap["face"]
-            img = D.keycap_surface(70, 74, face, cap["ch"], C.INK if C.luma(face) > 0.5 else C.CREAM, depth=9,
-                                   size=36, kind="title", shadow=5)
+            img = D.keycap_surface(cw, ch, face, cap["ch"], C.INK if C.luma(face) > 0.5 else C.CREAM, depth=8,
+                                   size=32, kind="title", shadow=5)
             spin = (1 - k) * 160
-            rot = pygame.transform.rotozoom(img, -a + spin + math.sin(self.age * 2 + i) * 2, 1.0)
+            rot = pygame.transform.rotozoom(img, -a + spin + math.sin(self.age * 2 + i) * 1.5, 1.0)
             surf.blit(rot, rot.get_rect(center=(int(x), int(y))))
         title(surf, self.heading, (cx, 300), 50, self.color, "midtop")
         p = self.progress()
-        bar = pygame.Rect(cx - 260, 392, 520, 26)
-        D.progress_bar(surf, bar, ease("in_out_quad", p), fill=self.color, notches=4)
+        bar = pygame.Rect(cx - 260, 392, 520, 22)
+        D.rrect(surf, C.shade(C.SMOKE, 0.55), bar.inflate(6, 6), 6)   # a visible rim around the ink well
+        D.progress_bar(surf, bar, max(0.02, p), fill=C.BRASS, back=C.INK, notches=4)
         step = self.steps[min(len(self.steps) - 1, int(p * len(self.steps)))]
         fonts.draw(surf, step, (cx, bar.bottom + 12), 24, C.SMOKE, "ui", "midtop")
         # the tip, on a slip of paper

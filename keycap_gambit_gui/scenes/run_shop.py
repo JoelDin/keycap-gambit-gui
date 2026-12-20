@@ -444,14 +444,21 @@ class ShopScene(Scene):
                      C.INK, depth=7, press=self.press["sell"].value, shadow=4, size=22)
         if not run.gadgets:
             fonts.draw(surf, t("shop.none"), (MAIN_X + 300, OWN_Y + 2), 24, C.SMOKE, "ui", "center")
-        # legend of installed switches under the keyboard
-        used = sorted(set(run.switches.values()))
-        x, y = BOARD_SMALL.x + 6, BOARD_SMALL.bottom + 4
-        for sid in used:
-            D.rrect(surf, R.switch_rgb(sid), (x, y + 4, 14, 14), 3)
-            name = t("sw." + sid).replace("Switch ", "")
-            r2 = fonts.draw(surf, name, (x + 18, y), 20, C.SMOKE, "ui")
-            x = r2.right + 12
+        # legend of installed switches, just above the small keyboard
+        if self.installing is None:
+            used = sorted(set(run.switches.values()))
+            top = getattr(self.board, "rect", BOARD_SMALL)
+            x, y = top.x + 6, max(420, top.y - 28)
+            for n, sid in enumerate(used):
+                name = t("sw." + sid).replace("Switch ", "")
+                w = 22 + fonts.measure(name, 20, "ui")[0]
+                if x + w > top.right - 60:   # leave the corner to the deck mascot
+                    fonts.draw(surf, f"+{len(used) - n}", (x, y), 20, C.SMOKE, "ui")
+                    break
+                D.rrect(surf, R.switch_rgb(sid), (x, y + 4, 14, 14), 3)
+                pygame.draw.rect(surf, C.INK, (x, y + 4, 14, 14), 1, 3)
+                fonts.draw(surf, name, (x + 22, y), 20, C.CREAM, "ui", shadow=C.INK, shadow_offset=(0, 2))
+                x += w + 26
 
     def _draw_install(self, surf):
         it = self.shop.items[self.installing]

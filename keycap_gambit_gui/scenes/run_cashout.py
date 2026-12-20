@@ -33,6 +33,7 @@ class CashOutScene(Scene):
         self.ledger = R.Ledger(app)
         self.ledger.money_shown = float(app.run.money - sum(v for _, v in self.lines))
         self.ledger.money_last = app.run.money
+        self.ledger.money_target = self.ledger.money_shown
         self.fx = Particles(300)
         self.press = Spring(0.0, 700, 26)
         self.btn = pygame.Rect(0, 0, 360, 68)
@@ -59,15 +60,18 @@ class CashOutScene(Scene):
         if self.shown <= len(self.lines):
             label, amount = self.lines[self.shown - 1]
             self.app.audio.play("coin")
-            y = self._line_y(self.shown - 1)
-            self.fx.burst((p.right - 60, y + 14), 4 + min(8, amount), "coin", speed=(120, 300),
-                          angle=(-160, -20), size=(14, 20))
-            self.ledger.money_shown += amount
+            # coins spit out of the printer slot, above the paper (never over the figures)
+            self.fx.burst((p.right - 40, p.y - 14), 4 + min(8, amount), "coin", speed=(140, 320),
+                          angle=(-150, -30), size=(14, 20), gravity=900)
+            self.ledger.money_target += amount
         else:
             self.total_t = self.age
             self.app.audio.play("money")
             self.app.fx.impact(0.35)
-            self.fx.burst((p.centerx, p.bottom - 70), 22, "coin", speed=(180, 460), angle=(-170, -10), size=(14, 22))
+            self.ledger.money_target = None
+            for x in (p.x + 40, p.right - 40):
+                self.fx.burst((x, p.y - 14), 11, "coin", speed=(180, 420), angle=(-160, -20), size=(14, 22),
+                              gravity=900)
 
     def update(self, dt):
         if self.app.run is None:
@@ -129,16 +133,18 @@ class CashOutScene(Scene):
         pygame.draw.rect(surf, C.INK, (slot.x + 20, slot.bottom - 10, slot.w - 40, 6), 0, 3)
         visible = p.h if self.done else 120 + 46 * min(self.shown, len(self.lines))
         k = ease("out_cubic", min(1.0, (self.age - (self.line_t[-1] if self.line_t else 0)) / 0.25))
-        prev = 120 + 46 * max(0, min(self.shown, len(self.lines)) - 1) if self.shown else 60
-        vis_h = int(prev + (visible - prev) * k) if self.shown else int(60 * min(1, self.age / 0.4))
-        vis_h = min(p.h, max(40, vis_h))
-        img = pygame.Surface((p.w + 12, p.h + 12), pygame.SRCALPHA)
-        r = pygame.Rect(2, 0, p.w, p.h)
+        prev = 120 + 46 * max(0, min(self.shown, len(self.lines)) - 1) if self.shown else 112
+        head = 112   # title + rule: out of the slot before the first line prints
+        vis_h = int(prev + (visible - prev) * k) if self.shown else int(head * ease("out_cubic", min(1, self.age / 0.4)))
+        vis_h = min(p.h, max(24, vis_h))
+        img = pygame.Surface((p.w + 12, vis_h + 12), pygame.SRCALPHA)
+        r = pygame.Rect(2, 0, p.w, vis_h)
         D.panel(img, r, fill=C.CREAM, shadow=6, radius=3, ticket=False)
         # torn bottom edge
         teeth = [(r.x + i * 16, r.bottom - (8 if i % 2 else 0)) for i in range(p.w // 16 + 2)]
         pygame.draw.polygon(img, (0, 0, 0, 0), [(r.x - 2, r.bottom + 12)] + teeth + [(r.right + 12, r.bottom + 12)])
-        fonts.draw(img, t("cash.title"), (r.centerx, r.y + 30), 34, C.INK, "title", "midtop")
+        fonts.draw(img, t("cash.title"), (r.centerx, r.y + 30 - (head - min(head, vis_h))), 34, C.INK, "title",
+                   "midtop")
         D.dashed_line(img, C.shade(C.CREAM, 0.6), (r.x + 24, r.y + 92), (r.right - 24, r.y + 92), 6, 5, 2)
         for i, (label, amount) in enumerate(self.lines[:self.shown]):
             y = 120 + i * 46
@@ -154,7 +160,7 @@ class CashOutScene(Scene):
             total = sum(a for _, a in self.lines)
             fonts.draw(img, t("cash.total"), (r.x + 30, y + 20), 32, C.INK, "title")
             fonts.draw(img, f"+${total}", (r.right - 30, y + 16), 40, C.shade(C.BRASS, 0.62), "title", "topright")
-        surf.blit(img, (p.x - 2, p.y), area=pygame.Rect(0, p.h - vis_h, p.w + 12, vis_h + 12))
+        surf.blit(img, (p.x - 2, p.y))
         if self.done:
             kk = min(1.0, (self.age - (self.total_t or self.age)) / 0.3)
             R.stamp(surf, "$" + str(self.app.run.money), (p.right - 20, p.bottom - 6), 30, C.BRASS, angle=-12, k=kk)
