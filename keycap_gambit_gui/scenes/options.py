@@ -6,7 +6,7 @@ works over the home menu and over the run's pause menu.
     Esc / Enter    close (as in the terminal; mouse: the Esc cap or a right click)
 
 The language re-labels everything live. Desktop settings go through ``app.set_gui_pref``
-(fullscreen, effects quality, CRT, screen shake) and live in ``save["gui"]``.
+(fullscreen, shaders, effects quality, CRT, screen shake) and live in ``save["gui"]``.
 """
 
 from __future__ import annotations
@@ -24,15 +24,15 @@ from .base import Overlay
 from .workshop import Dial, dial_rects, draw_dial, draw_hints
 
 GAME = ["ui_lang", "typing_lang", "sound", "sfx_vol", "music_vol", "music_in_game", "error_sound"]
-WINDOW = ["fullscreen", "fx_quality", "crt", "shake"]
+WINDOW = ["fullscreen", "shaders", "fx_quality", "crt", "shake"]
 LAYOUT = [("sec", "game")] + GAME + [("sec", "window")] + WINDOW
 ITEMS = GAME + WINDOW
 KIND = {"ui_lang": "choice", "typing_lang": "choice", "fx_quality": "choice", "sfx_vol": "fader",
         "music_vol": "fader"}
 FX_LEVELS = ["high", "low"]
 
-PANEL = pygame.Rect(0, 0, 820, 626)
-PANEL.center = (640, 345)
+PANEL = pygame.Rect(0, 0, 820, 668)
+PANEL.center = (640, 348)
 ROW_H, SEC_H = 38, 34
 
 
@@ -65,12 +65,15 @@ class OptionsOverlay(Overlay):
             return bool(app.save[item])
         if item == "fullscreen":
             return bool(app.fullscreen if not app.headless else app.gui_pref("fullscreen"))
+        if item == "shaders":
+            return app.gui_pref("renderer") != "soft"
         return bool(app.gui_pref(item))
 
     def label(self, item: str) -> str:
         return {"ui_lang": t("opt.ui_lang"), "typing_lang": t("opt.type_lang"), "sound": t("opt.sound"),
                 "sfx_vol": t("opt.sfx_vol"), "music_vol": t("opt.music_vol"), "music_in_game": t("opt.music_game"),
                 "error_sound": t("opt.error_sound"), "fullscreen": tg("gui.opt.fullscreen"),
+                "shaders": tg("gui.opt.shaders"),
                 "fx_quality": tg("gui.opt.fx"), "crt": tg("gui.opt.crt"), "shake": tg("gui.opt.shake")}[item]
 
     def value(self, item: str) -> str:
@@ -111,6 +114,8 @@ class OptionsOverlay(Overlay):
             return
         elif item == "fullscreen":
             app.set_gui_pref("fullscreen", not self.flag("fullscreen"))
+        elif item == "shaders":
+            app.set_gui_pref("renderer", "soft" if self.flag("shaders") else "auto")
         elif item == "fx_quality":
             q = app.gui_pref("fx_quality")
             app.set_gui_pref("fx_quality", FX_LEVELS[(FX_LEVELS.index(q) + d) % 2] if q in FX_LEVELS else "low")

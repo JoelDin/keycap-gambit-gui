@@ -56,6 +56,8 @@ G: dict[str, tuple] = {
                    "Calidade dos efectos"),
     "gui.opt.fx.high": ("alta", "high", "alta", "haute", "alta"),
     "gui.opt.fx.low": ("baja", "low", "baixa", "basse", "baixa"),
+    "gui.opt.shaders": ("Shaders (OpenGL)", "Shaders (OpenGL)", "Shaders (OpenGL)", "Shaders (OpenGL)",
+                        "Shaders (OpenGL)"),
     "gui.opt.crt": ("Efecto monitor viejo (CRT)", "Old monitor effect (CRT)", "Efeito monitor antigo (CRT)",
                     "Effet vieux moniteur (CRT)", "Efecto monitor vello (CRT)"),
     "gui.opt.shake": ("Temblor de pantalla", "Screen shake", "Tremor da tela", "Tremblement d'écran",

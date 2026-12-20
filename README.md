@@ -144,7 +144,8 @@ Update later with `pipx upgrade keycap-gambit-gui`.
 
 It works on **Windows, macOS and Linux**. It uses OpenGL 3.3 for the shaders. On machines without
 a usable GPU (virtual machines, remote desktops, very old laptops) it notices on its own and switches
-to a software renderer that looks almost the same. You can force that with `--soft`.
+to a software renderer that looks almost the same. You can force that with `--soft`,
+and switch either way at any time in **Options → Shaders (OpenGL)**.
 
 ### Options
 

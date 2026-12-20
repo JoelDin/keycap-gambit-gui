@@ -66,7 +66,8 @@ CODE_TO_SCANCODE = {v: k for k, v in SCANCODES.items() if k != 50}
 
 GUI_DEFAULTS = {"fullscreen": False, "fx_quality": "high", "crt": False, "shake": True,
                 "renderer": "auto",      # "auto" (OpenGL when it works and is fast) | "soft"
-                "gl_probe": None}        # "pending" while an OpenGL start is unproven (see _gl_guard)
+                "gl_probe": None,        # "pending" while an OpenGL start is unproven (see _gl_guard)
+                "gl_slow": 0}            # slow OpenGL starts in a row (the 2nd one switches to "soft")
 
 MIN_WINDOW = (960, 540)
 WATCH_FRAMES = 240          # frames the slow-GPU watchdog measures after a start / resize / fullscreen
@@ -174,6 +175,7 @@ class App:
         self.bg_phase = 0.0
         self._watch = {"left": 0, "ema": 0.0, "stage": 0, "since_low": 0}
         self._gl_proven = True
+        self._gl_frames0 = 0
         notice = None
         asked = prefer or ("soft" if args.soft else "auto")
         prefer = asked
@@ -283,8 +285,14 @@ class App:
             self.renderer.set_quality(value)
         elif key == "shake":
             self.fx.shake_scale = 1.0 if value else 0.0
-        elif key == "renderer" and value != "soft":
-            self.save["gui"]["gl_probe"] = None        # "auto" again: OpenGL is retried on the next start
+        elif key == "renderer":
+            self.save["gui"]["gl_slow"] = 0
+            if value != "soft":
+                self.save["gui"]["gl_probe"] = None    # "auto" again: OpenGL is retried
+            self._switch_renderer("soft" if value == "soft" else "auto")
+            if value != "soft" and self.renderer.kind != "gl":
+                self.save["gui"]["renderer"] = "soft"  # no usable OpenGL here: keep the switch honest
+                self.toast(tg("gui.soft"), "info", 3.0)
 
     # ================================================================ navigation
     def goto(self, scene, transition: str | None = "keys", origin=None) -> None:
@@ -701,7 +709,7 @@ class App:
             self._fallback_soft()
         if watching:
             self._watchdog()
-        if not self._gl_proven and self.renderer.kind == "gl" and self.frames >= 120:
+        if not self._gl_proven and self.renderer.kind == "gl" and self.frames - self._gl_frames0 >= 120:
             self._mark_gl_ok()
             self.save.write()
         t3 = time.perf_counter()
@@ -717,8 +725,14 @@ class App:
         ms = getattr(self.renderer, "last_ms", 0.0)
         w["ema"] = ms if w["ema"] == 0.0 else w["ema"] + (ms - w["ema"]) * 0.08
         w["left"] -= 1
-        if self.frames < 10:
+        if self.frames - self._gl_frames0 < 10:
             return                                   # shader warm-up
+        audio = getattr(self, "audio", None)
+        busy = audio is not None and not (audio.ready_sfx.is_set() and audio.ready_music.is_set())
+        if busy or not self.focused or self.minimized:
+            # sounds still being synthesised, or the window hidden: those frames say nothing about the GPU
+            w["ema"], w["left"] = 0.0, max(w["left"], 60)
+            return
         if w["stage"] == 0 and w["ema"] > 14.0 and self.renderer.quality != "low":
             self.renderer.set_quality("low")
             w["stage"], w["since_low"], w["ema"] = 1, 0, 0.0
@@ -726,26 +740,40 @@ class App:
         elif w["stage"] == 1:
             w["since_low"] += 1
             if w["since_low"] >= 120 and w["ema"] > 22.0:
-                self.save["gui"]["renderer"] = "soft"
+                # one slow start can be a busy machine: only the second one in a row sticks
+                gui = self.save["gui"]
+                n = gui.get("gl_slow")
+                gui["gl_slow"] = (n if isinstance(n, int) else 0) + 1
+                if gui["gl_slow"] >= 2:
+                    gui["renderer"] = "soft"
                 self._mark_gl_ok()
                 self.save.write()
                 self._fallback_soft()
                 w["left"] = 0
+        if w["left"] <= 0 and self.renderer.kind == "gl" and self.save["gui"].get("gl_slow"):
+            self.save["gui"]["gl_slow"] = 0          # it ran fine this time
 
     def _fallback_soft(self) -> None:
+        self._switch_renderer("soft")
+        self.toast(tg("gui.soft"), "info", 3.0)
+
+    def _switch_renderer(self, prefer: str) -> None:
+        """Reopen the window with another renderer ("soft" or "auto"), keeping size and fullscreen."""
+        if (prefer == "soft") == (self.renderer.kind == "soft"):
+            return
         size = self.renderer.size
         try:
             self.renderer.close()
         except Exception:
             pass
         if self.headless:
-            self.renderer = gfx.create(size, headless=True, prefer="soft")
+            self.renderer = gfx.create(size, headless=True, prefer=prefer)
         else:
             was_full = self.fullscreen
             pygame.display.quit()
             pygame.display.init()
             pygame.display.set_icon(_window_icon())
-            self.renderer = gfx.create(size, headless=False, prefer="soft", title="Keycap Gambit")
+            self.renderer = gfx.create(size, headless=False, prefer=prefer, title="Keycap Gambit")
             self._set_min_size()
             self.fullscreen = False
             if was_full:
@@ -753,7 +781,13 @@ class App:
             pygame.key.set_repeat(380, 38)
             pygame.key.start_text_input()
         self._mark_gl_ok()
-        self.toast(tg("gui.soft"), "info", 3.0)
+        self.renderer.set_quality(self.gui_pref("fx_quality"))
+        if self.renderer.kind == "gl" and not self.headless:
+            self._watch = {"left": WATCH_FRAMES, "ema": 0.0, "stage": 0, "since_low": 0}
+            self._gl_proven = False            # same crash guard as a start: proven after 120 frames
+            self._gl_frames0 = self.frames
+            self.save["gui"]["gl_probe"] = "pending"
+            self.save.write()
 
     def _draw_toasts(self, surf) -> None:
         if not self.toasts:

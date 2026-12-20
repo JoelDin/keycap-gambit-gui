@@ -455,8 +455,17 @@ class KeyboardView:
                              max(1, int(u * 0.04)))
             pygame.draw.rect(s, C.INK, body, ow, rad)
         if target > 0.01:
-            ring = geo.fp.move(-off[0] + dx, -off[1]).inflate(int(self._gap), int(self._gap))
-            pygame.draw.rect(s, C.mix(C.BRASS, C.CREAM, 0.3 * target), ring, max(1, int(2 * target)), rad + 2)
+            rc = C.mix(C.BRASS, C.CREAM, 0.3 * target)
+            rw = max(1, int(2 * target))
+            g2 = int(self._gap) // 2
+            if geo.shape == "L":       # follow the L, not its bounding box (that would cross the neighbour)
+                a = geo.a.move(-off[0] + dx, -off[1]).inflate(2 * g2, 2 * g2)
+                b = geo.b.move(-off[0] + dx, -off[1]).inflate(2 * g2, 2 * g2)
+                pygame.draw.polygon(s, rc, [(a.x, a.y), (a.right - 1, a.y), (b.right - 1, b.bottom - 1),
+                                            (b.x, b.bottom - 1), (b.x, a.bottom - 1), (a.x, a.bottom - 1)], rw)
+            else:
+                ring = geo.fp.move(-off[0] + dx, -off[1]).inflate(2 * g2, 2 * g2)
+                pygame.draw.rect(s, rc, ring, rw, rad + 2)
         if self.legends and geo.label:
             self._legend(s, geo, face_r, leg)
 
@@ -548,6 +557,16 @@ class KeyboardView:
             target = pulse if code in self.targets else 0.0
             sh = self._shake.get(code, 0.0)
             dx = int(math.sin(sh * 90) * 3 * (sh / 0.25)) if sh else 0
-            clear = geo.fp.inflate(int(self._gap), int(self._gap))
-            pygame.draw.rect(surf, C.shade(plate, 1 - 0.62 * self._dim), clear)
-            self._draw_key(surf, geo, (0, 0), press, tint, tk, target, dx)
+            # the key's own slot (key + half the gap around it): an L-shaped ISO Enter is two
+            # rects, never its bounding box, which holds the neighbouring key
+            g = int(self._gap) // 2 * 2
+            parts = [geo.a.inflate(g, g), geo.b.inflate(g, g)] if geo.shape == "L" else [geo.fp.inflate(g, g)]
+            if geo.shape == "L":                    # join the two parts across the row gap
+                parts[1].union_ip(pygame.Rect(parts[1].x, parts[0].bottom - g, parts[1].w, g))
+            old_clip = surf.get_clip()
+            for part in parts:
+                clip = part.clip(old_clip) if old_clip else part
+                surf.set_clip(clip)                 # a shaking key stays in its slot too
+                pygame.draw.rect(surf, C.shade(plate, 1 - 0.62 * self._dim), part)
+                self._draw_key(surf, geo, (0, 0), press, tint, tk, target, dx)
+            surf.set_clip(old_clip)

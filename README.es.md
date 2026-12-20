@@ -145,7 +145,8 @@ Para actualizar: `pipx upgrade keycap-gambit-gui`.
 
 Funciona en **Windows, macOS y Linux**. Usa OpenGL 3.3 para los shaders. En equipos sin una GPU
 utilizable (máquinas virtuales, escritorio remoto, portátiles muy viejos) se da cuenta solo y pasa
-a un renderizador por software que se ve casi igual. Puedes forzarlo con `--soft`.
+a un renderizador por software que se ve casi igual. Puedes forzarlo con `--soft`,
+y cambiarlo cuando quieras en **Opciones → Shaders (OpenGL)**.
 
 ### Opciones
 
