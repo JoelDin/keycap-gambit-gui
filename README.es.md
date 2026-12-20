@@ -25,7 +25,7 @@ absurdos y vence a ocho jefes. Luego aprende a escribir bien en la escuela, o es
 <a href="https://joeldin.github.io/keycap-gambit-gui/"><img src="https://img.shields.io/badge/▶%20Jugar%20en%20el%20navegador-e8b04b?style=for-the-badge&labelColor=130f1c&logo=googlechrome&logoColor=e8b04b" alt="Jugar en el navegador" height="44"></a>
 </p>
 
-<sub>Funciona en Chrome, Edge, Firefox y Safari en cualquier ordenador. Tu progreso se guarda en el navegador. Para todos los efectos (shaders OpenGL), descárgalo aquí abajo.</sub>
+<sub>Funciona en Chrome, Edge y Firefox en cualquier ordenador (Safari debería ir, pero no está probado). Tu progreso se guarda en el navegador. Para todos los efectos (shaders OpenGL), descárgalo aquí abajo.</sub>
 
 **O descárgalo y juega** (no hace falta Python):
 
