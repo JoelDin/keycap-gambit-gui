@@ -51,6 +51,9 @@ def init_mixer() -> bool:
         return False
 
 
+RENDER_FLAG = "--render-music-cache"       # the packaged executable's music-rendering child mode
+
+
 class _Delayed:
     __slots__ = ("at", "fn")
 
@@ -160,14 +163,15 @@ class Audio:
         missing = [n for n in synth.TRACKS if not (directory and os.path.exists(os.path.join(directory, n + ".raw")))]
         if missing and render and directory:
             # rendering is pure Python and slow: do it in a child process so frames don't stutter
-            if not getattr(sys, "frozen", False):
-                try:
-                    flags = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW
-                    self._render_proc = subprocess.Popen(
-                        [sys.executable, "-m", "keycap_gambit.synth", directory],
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
-                except (OSError, ValueError):
-                    self._render_proc = None
+            # (a packaged executable has no "python -m": it runs itself with a hidden flag instead)
+            cmd = ([sys.executable, RENDER_FLAG, directory] if getattr(sys, "frozen", False)
+                   else [sys.executable, "-m", "keycap_gambit.synth", directory])
+            try:
+                flags = 0x08000000 if sys.platform == "win32" else 0   # CREATE_NO_WINDOW
+                self._render_proc = subprocess.Popen(
+                    cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+            except (OSError, ValueError):
+                self._render_proc = None
         deadline = time.monotonic() + 120
         pending = list(synth.TRACKS)
         while pending and not getattr(self, "_closed", False):

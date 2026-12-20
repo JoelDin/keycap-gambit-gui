@@ -1,0 +1,83 @@
+name: release
+
+# Downloadable builds for Windows, macOS (Apple Silicon and Intel) and Linux.
+# A tag like v0.3.0 builds, tests and publishes them on the Releases page;
+# "Run workflow" by hand only builds them (as artifacts) without publishing.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, label: Windows x64 }
+          - { os: macos-14, label: macOS Apple Silicon }
+          - { os: macos-15-intel, label: macOS Intel }
+          - { os: ubuntu-22.04, label: Linux x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install . pyinstaller pillow
+      - name: Build
+        id: build
+        run: python packaging/build.py
+      - name: Test the packaged game
+        shell: bash
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+          KG_GUI_STRICT: "1"
+        run: |
+          bin="${{ steps.build.outputs.binary }}"
+          if [ -d "$bin" ]; then bin="$bin/Contents/MacOS/KeycapGambit"; fi
+          export HOME="$RUNNER_TEMP/home" XDG_DATA_HOME="$RUNNER_TEMP/home/data" APPDATA="$RUNNER_TEMP/home/appdata"
+          mkdir -p "$HOME"
+          # every scene family, software renderer (CI machines have no real GPU)
+          for scene in menu run_scoring run_shop learn free workshop; do
+            rm -f "$RUNNER_TEMP/shot.png"
+            "$bin" --shots --scene "$scene" --soft --frames 90 --out "$RUNNER_TEMP/shot.png"
+            test -s "$RUNNER_TEMP/shot.png" || { echo "no screenshot for $scene"; exit 1; }
+            echo "ok $scene"
+          done
+          "$bin" --render-music-cache "$RUNNER_TEMP/music"
+          test -s "$RUNNER_TEMP/music/menu.raw"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.os }}
+          path: ${{ steps.build.outputs.asset }}
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: packaging/RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
+      - run: cp packaging/RELEASE_NOTES.md notes.md
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la assets
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Keycap Gambit $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          gh release upload "$GITHUB_REF_NAME" assets/* --repo "$GITHUB_REPOSITORY" --clobber

@@ -43,6 +43,17 @@ def _platform_setup() -> None:
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["--render-music-cache"]:       # packaged build: the music renderer child process
+        from keycap_gambit import synth
+        synth.render_all(argv[1] if len(argv) > 1 else synth.cache_dir())
+        return 0
+    if argv[:1] == ["--shots"]:                    # packaged build self-test: the headless screenshot harness
+        from . import shots
+        return shots.main(argv[1:])
+    for name in ("stdout", "stderr"):             # a windowed build (no console) has no streams at all
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w"))
     _platform_setup()
     args = parse_args(argv)
     from .app import App

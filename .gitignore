@@ -6,3 +6,5 @@ dist/
 .venv/
 .shots/
 .ruff_cache/
+packaging/build/
+packaging/dist/
