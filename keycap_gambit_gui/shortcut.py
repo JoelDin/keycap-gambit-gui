@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import time
 
 from . import __version__
 
@@ -103,22 +104,39 @@ def _quiet_run(cmd: list, **kw) -> subprocess.CompletedProcess | None:
 
 
 def _remove(path: str) -> None:
-    try:
-        if os.path.islink(path) or os.path.isfile(path):
-            os.remove(path)
-        elif os.path.isdir(path):
-            shutil.rmtree(path)
-    except OSError:
-        pass
+    # Windows may hold an icon open for a moment (Explorer reading it): try again for a few seconds
+    for attempt in range(20):
+        try:
+            if os.path.islink(path) or os.path.isfile(path):
+                os.remove(path)
+            elif os.path.isdir(path):
+                shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            if sys.platform != "win32" or attempt == 19:
+                return
+            time.sleep(0.25)
 
 
 def _copy_icon(folder: str, ext: str) -> str:
     """Copy the icon under a name that changes with it, so no icon cache keeps showing an old one."""
     os.makedirs(folder, exist_ok=True)
-    for old in glob.glob(os.path.join(folder, f"{APP_ID}-*.{ext}")):
-        _remove(old)
     dst = os.path.join(folder, f"{APP_ID}-{_icon_hash()}.{ext}")
-    shutil.copyfile(_icon_file(ext), dst)
+    for old in glob.glob(os.path.join(folder, f"{APP_ID}-*.{ext}")):
+        if os.path.normcase(old) != os.path.normcase(dst):
+            _remove(old)
+    with open(_icon_file(ext), "rb") as f:
+        data = f.read()
+    try:
+        with open(dst, "rb") as f:
+            same = f.read() == data
+    except OSError:
+        same = False
+    if not same:                                  # the same icon is already there: leave it alone
+        with open(dst, "wb") as f:
+            f.write(data)
     return dst
 
 
