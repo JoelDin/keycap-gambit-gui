@@ -86,7 +86,7 @@ class OptionsOverlay(Overlay):
             return NATIVE_NAMES[get_lang()]
         if item == "typing_lang":
             lang = save["typing_lang"]
-            return NATIVE_NAMES.get(lang, lang) if lang else f"= {NATIVE_NAMES[get_lang()]}"
+            return NATIVE_NAMES.get(lang, lang) if lang else t("opt.type_lang_same", lang=NATIVE_NAMES[get_lang()])
         if item == "fx_quality":
             q = self.app.gui_pref("fx_quality")
             return tg("gui.opt.fx." + (q if q in FX_LEVELS else "high"))
