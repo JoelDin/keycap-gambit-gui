@@ -41,8 +41,8 @@ def lnk(path: str) -> tuple:
 
 def folders() -> list:
     ps = "[Environment]::GetFolderPath('Desktop'); [Environment]::GetFolderPath('Programs')"
-    return subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
-                          check=True).stdout.split()
+    return [ln.strip() for ln in subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True,
+                                                text=True, check=True).stdout.splitlines() if ln.strip()]
 
 
 def reg() -> dict | None:
