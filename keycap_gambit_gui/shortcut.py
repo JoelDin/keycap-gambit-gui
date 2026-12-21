@@ -300,7 +300,7 @@ def install() -> list:
     for p in (old or {}).get("paths", []):           # anything from before that is no longer made
         if p not in made:
             _remove(p)
-    _write_state({"fingerprint": fingerprint(), "paths": made})
+    _write_state({"fingerprint": fingerprint(), "launcher": launcher()[0], "paths": made})
     return made
 
 
@@ -322,6 +322,8 @@ def refresh_if_stale() -> bool:
     st = _read_state()
     if not st or st.get("fingerprint") == fingerprint():
         return False
+    if st.get("launcher") and os.path.normcase(st["launcher"]) != os.path.normcase(launcher()[0]):
+        return False      # made by another copy of the game (pipx vs the portable one): not ours to change
     try:
         install()
         return True

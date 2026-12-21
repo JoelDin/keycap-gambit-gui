@@ -28,6 +28,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     g2.add_argument("--install-shortcut", action="store_true",
                     help="add Keycap Gambit to your app menu and desktop (pip / pipx installs)")
     g2.add_argument("--uninstall-shortcut", action="store_true", help="remove those shortcuts")
+    g2.add_argument("--install-portable", action="store_true", help=argparse.SUPPRESS)
+    g2.add_argument("--uninstall-portable", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--debug-scene", help=argparse.SUPPRESS)
     return p.parse_args(argv)
 
@@ -64,6 +66,9 @@ def main(argv=None) -> int:
             setattr(sys, name, open(os.devnull, "w"))
     _platform_setup()
     args = parse_args(argv)
+    if args.install_portable or args.uninstall_portable:     # the portable Windows zip's installer
+        from . import portable
+        return portable.install() if args.install_portable else portable.uninstall()
     if args.install_shortcut or args.uninstall_shortcut:
         from . import shortcut
         return shortcut.main("install" if args.install_shortcut else "uninstall")

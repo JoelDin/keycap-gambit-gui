@@ -1,6 +1,6 @@
 name: release
 
-# Downloadable builds for Windows, macOS (Apple Silicon and Intel) and Linux.
+# Downloadable builds for Windows (packaged and portable), macOS (Apple Silicon and Intel) and Linux.
 # A tag like v0.3.0 builds, tests and publishes them on the Releases page;
 # "Run workflow" by hand only builds them (as artifacts) without publishing.
 on:
@@ -71,9 +71,29 @@ jobs:
           path: ${{ steps.build.outputs.asset }}
           if-no-files-found: error
 
+  portable:
+    # Windows without PyInstaller: Python's own signed python.exe + the game, with an installer .bat
+    name: Windows portable
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build
+        id: build
+        run: python packaging/portable_windows.py
+      - name: Play from a USB stick, install, update, uninstall
+        run: python -u tools/portable_check.py "${{ steps.build.outputs.folder }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: ${{ steps.build.outputs.asset }}
+          if-no-files-found: error
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, portable]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
