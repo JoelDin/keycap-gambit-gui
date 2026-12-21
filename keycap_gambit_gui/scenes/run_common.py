@@ -550,12 +550,12 @@ class Ledger:
 # ================================================================== deal-in (loading)
 class RunLoading(Scene):
     """The terminal's LoadingScreen as a croupier dealing keycaps: a title, a progress bar with the
-    loading steps and a tip. Any key skips it after 0.4 s; then ``after()`` runs."""
+    loading steps and a tip. Any key skips it after 0.25 s; then ``after()`` runs."""
 
     palette = "boot"
     music = "loading"
 
-    def __init__(self, app, heading: str, after, duration: float = 2.6, color=C.BRASS):
+    def __init__(self, app, heading: str, after, duration: float = 1.3, color=C.BRASS):
         super().__init__(app)
         self.heading = heading
         self.after = after
@@ -568,7 +568,7 @@ class RunLoading(Scene):
         self.caps = []
         letters = "KEYCAPGAMBIT"
         for i in range(12):
-            self.caps.append({"ch": letters[i], "delay": 0.08 * i, "ang": self.rng.uniform(-14, 14),
+            self.caps.append({"ch": letters[i], "delay": 0.05 * i, "ang": self.rng.uniform(-14, 14),
                               "face": self.rng.choice([C.CREAM, C.CREAM, C.BRASS, C.PLUM, self.color])})
 
     def progress(self) -> float:
@@ -580,15 +580,15 @@ class RunLoading(Scene):
             self.after()
 
     def on_key(self, key, mods):
-        if self.age > 0.4:
+        if self.age > 0.25:
             self.finish()
 
     def on_text(self, ch):
-        if self.age > 0.4:
+        if self.age > 0.25:
             self.finish()
 
     def on_mouse(self, kind, pos, button):
-        if kind == "up" and self.age > 0.4:
+        if kind == "up" and self.age > 0.25:
             self.finish()
 
     # the sizes the play / shop / cash-out screens draw with (warmed behind the card: no first-frame hitch)
@@ -635,7 +635,7 @@ class RunLoading(Scene):
         fonts.draw(surf, t("loading.tip"), (tip.x + 26, tip.y + 14), 22, C.OXBLOOD, "title")
         for i, ln in enumerate(fonts.wrap(self.tip, 26, tip.w - 52)[:3]):
             fonts.draw(surf, ln, (tip.x + 26, tip.y + 46 + i * 26), 26, C.INK, "ui")
-        if self.age > 0.4:
+        if self.age > 0.25:
             a = int(160 + 90 * math.sin(self.age * 4))
             fonts.draw(surf, t("loading.skip"), (cx, C.H - 26), 22, C.SMOKE, "ui", "midbottom", alpha=a)
 

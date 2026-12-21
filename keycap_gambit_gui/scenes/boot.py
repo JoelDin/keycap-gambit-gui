@@ -29,7 +29,7 @@ class BootScene(Scene):
         self.logo = Logo((0, 0), unit=unit)
         w, h = self.logo.size
         self.logo.pos = (C.W // 2 - w // 2, 168)
-        self.logo.drop_in(delay=0.15, step=0.07)
+        self.logo.drop_in(delay=0.1, step=0.05)
         self.logo.on_land = self._landed
         self.parts = Particles()
         self.waved = False
@@ -46,7 +46,7 @@ class BootScene(Scene):
 
     @property
     def progress(self) -> float:
-        return min(1.0, self.age / 2.3)
+        return min(1.0, self.age / 1.5)
 
     def finish(self) -> None:
         if self.done:
@@ -59,15 +59,15 @@ class BootScene(Scene):
             go_menu(self.app)
 
     def on_key(self, key, mods):
-        if self.age > 0.4:
+        if self.age > 0.25:
             self.finish()
 
     def on_text(self, ch):
-        if self.age > 0.4:
+        if self.age > 0.25:
             self.finish()
 
     def on_mouse(self, kind, pos, button):
-        if kind == "down" and self.age > 0.4:
+        if kind == "down" and self.age > 0.25:
             self.finish()
 
     def update(self, dt):
@@ -87,7 +87,7 @@ class BootScene(Scene):
         self.logo.draw(surf)
         self.parts.draw(surf)
         lw = self.logo.size[0]
-        k = ease("out_cubic", (self.age - 1.1) / 0.5)
+        k = ease("out_cubic", (self.age - 0.7) / 0.4)
         if k > 0:
             fonts.draw(surf, tg("gui.tagline"), (C.W // 2, 352 + int((1 - k) * 10)), 30, C.SMOKE, "ui", "midtop",
                        alpha=int(255 * k))
@@ -114,7 +114,7 @@ class BootScene(Scene):
         fonts.draw(surf, t("loading.tip"), (r.x + 20, r.y + 12), 18, C.BRASS, "title")
         for i, ln in enumerate(lines):
             fonts.draw(surf, ln, (r.x + 20, r.y + 42 + i * 28), 26, C.CREAM, "ui")
-        if self.age > 0.4:
+        if self.age > 0.25:
             a = int(140 + 100 * (0.5 + 0.5 * math.sin(self.age * 4)))
             fonts.draw(surf, tg("gui.press_any"), (C.W // 2, C.H - 26), 22, C.SMOKE, "ui", "midbottom", alpha=a)
 

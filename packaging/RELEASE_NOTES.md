@@ -8,6 +8,7 @@
 | **Linux** x64 | `KeycapGambit-linux-x64.tar.gz` → `KeycapGambit` |
 
 No Python needed. Your progress is shared with the terminal edition.
+Or play it in your browser, nothing to install: https://joeldin.github.io/keycap-gambit-gui/
 
 **First launch**: the game is free and not signed with a paid certificate, so the system asks once.
 - **Windows**: "Windows protected your PC" → **More info** → **Run anyway**. Keep the `_internal` folder

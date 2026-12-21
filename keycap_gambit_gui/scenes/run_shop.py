@@ -214,7 +214,7 @@ class ShopScene(Scene):
         run = app.run
         app.audio.play("confirm")
         if run.blind_idx == 0:
-            app.goto(R.RunLoading(app, f"ANTE {run.ante}", lambda: app.goto(BlindSelectScene(app)), duration=2.0))
+            app.goto(R.RunLoading(app, f"ANTE {run.ante}", lambda: app.goto(BlindSelectScene(app)), duration=1.1))
         else:
             app.goto(BlindSelectScene(app), "keys")
 

@@ -125,7 +125,7 @@ una pequeña gráfica, y cada récord personal se celebra como toca.
 Un único sitio para tu teclado:
 
 - **Aspecto**: elige un teclado famoso o monta el tuyo (del 60 % al completo, temas de color, dibujo
-  pixel art y leyendas para tu distribución).
+  pixel art y leyendas para tu distribución, o teclas lisas sin letras).
 - **Sonido**: 49 grabaciones reales de switches (lineales, táctiles, clicky, topre, buckling spring,
   máquina de escribir…). Pulsa Enter en *Switches* para ver la lista completa: cada uno suena al
   pasar por él, Enter lo elige y Esc deja el que tenías.

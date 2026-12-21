@@ -124,7 +124,7 @@ new personal best gets a proper fanfare.
 One place for your keyboard:
 
 - **Look**: pick a famous keyboard or build your own (60 % to full size, colour themes, pixel art,
-  key legends for your layout).
+  key legends for your layout, or blank keycaps).
 - **Sound**: 49 real switch recordings (linear, tactile, clicky, topre, buckling spring, typewriter…).
   Press Enter on *Switches* to browse the full list: every switch plays as you scroll, Enter keeps
   it, Esc puts the old one back.

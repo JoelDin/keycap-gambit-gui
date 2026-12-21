@@ -72,7 +72,7 @@ class Base(unittest.TestCase):
 class TestWorkshop(Base):
     def test_model_and_theme_change_save(self):
         sc = self.goto(workshop.WorkshopScene(self.app))
-        self.assertEqual(sc.rows(), ["kb_model", "kb_size", "kb_theme", "kb_art", "layout"])
+        self.assertEqual(sc.rows(), ["kb_model", "kb_size", "kb_theme", "kb_art", "layout", "kb_blank"])
         self.press("DOWN", "DOWN", "RIGHT")             # Colours -> next theme
         self.assertEqual(self.p["kb_theme"], KD.THEME_IDS[1])
         self.assertEqual(self.p["kb_art"], KD.THEME_ART[KD.THEME_IDS[1]])   # the drawing follows the colours
@@ -81,7 +81,7 @@ class TestWorkshop(Base):
         self.steps(40)                                   # the springy re-layout settles
         self.press("UP", "RIGHT")                        # model -> first famous board: rows shrink
         self.assertEqual(self.p["kb_model"], KD.MODEL_IDS[1])
-        self.assertEqual(sc.rows(), ["kb_model", "layout"])
+        self.assertEqual(sc.rows(), ["kb_model", "layout", "kb_blank"])
         self.assertEqual(sc.kb.design.name, KD.FAMOUS_BY_ID[KD.MODEL_IDS[1]].name)
         self.press("LEFT")
         self.assertEqual(self.p["kb_model"], "custom")
@@ -89,6 +89,18 @@ class TestWorkshop(Base):
         self.steps(60)
         self.assertEqual(type(self.app.scene).__name__, "MenuScene")
         self.assertEqual(self.app.scene.selected, "kb")
+
+    def test_blank_keycaps(self):
+        sc = self.goto(workshop.WorkshopScene(self.app))
+        self.press("UP", "RIGHT")                        # last row (Legends on the keys) -> blank
+        self.assertTrue(self.p["kb_blank"])
+        self.assertFalse([k.label for k in sc.kb.design.board.keys
+                          if k.label and not (k.code == "Escape" and sc.kb.design.theme.esc)])
+        for i in range(len(sc.rows())):                  # six rows still fit their panel
+            self.assertLessEqual(sc.row_rect(i).bottom, workshop.ROWS_RECT.bottom)
+        self.press("RIGHT")
+        self.assertFalse(self.p["kb_blank"])
+        self.assertTrue(any(k.label == "Q" for k in sc.kb.design.board.keys))
 
     def test_tabs_sound_and_run_rows(self):
         sc = self.goto(workshop.WorkshopScene(self.app))

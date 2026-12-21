@@ -57,7 +57,7 @@ def continue_run(app) -> None:
         nxt = lambda: app.goto(PlayScene(app, hand), "ink")  # noqa: E731
     else:
         nxt = lambda: app.goto(BlindSelectScene(app))  # noqa: E731
-    app.goto(R.RunLoading(app, f"ANTE {run.ante} · {t('kb.' + run.kb.id)}", nxt, duration=1.6,
+    app.goto(R.RunLoading(app, f"ANTE {run.ante} · {t('kb.' + run.kb.id)}", nxt, duration=0.9,
                           color=R.deck_color(run.kb.id)))
 
 

@@ -347,7 +347,7 @@ class WorkshopScene(Scene):
             out = ["kb_model"]
             if (p.get("kb_model") or "custom") == "custom":
                 out += ["kb_size", "kb_theme", "kb_art"]
-            return out + ["layout"]
+            return out + ["layout", "kb_blank"]
         if tab == "sound":
             return ["sound", "sound_mode", "sound_tone", "sound_stereo"]
         return ["kb_game", "game_sound"]
@@ -386,6 +386,8 @@ class WorkshopScene(Scene):
             return t("sd.tone." + (p.get("sound_tone") or "normal"))
         if row == "sound_stereo":
             return t("sd.on") if p.get("sound_stereo", True) else t("sd.off")
+        if row == "kb_blank":
+            return t("ws.blank_on") if p.get("kb_blank") else t("ws.blank_off")
         if row == "kb_game":
             return t("ws.yes_design") if p.get("kb_game", True) else t("ws.no_design")
         if row == "game_sound":
@@ -419,6 +421,9 @@ class WorkshopScene(Scene):
             look = True
         elif row == "kb_art":
             p[row] = cycle(KD.ART_IDS, self._art(), d)
+            look = True
+        elif row == "kb_blank":
+            p[row] = not p.get(row, False)
             look = True
         elif row == "layout":
             p["layout"] = cycle(TR.LAYOUT_IDS, layout_of(app.save).id, d)
@@ -531,7 +536,9 @@ class WorkshopScene(Scene):
         return d
 
     def row_rect(self, i: int) -> pygame.Rect:
-        return pygame.Rect(ROWS_RECT.x + 10, ROWS_RECT.y + 11 + i * (ROW_H + ROW_GAP), ROWS_RECT.w - 20, ROW_H)
+        # five rows at full height; with six (the custom look tab) they tighten to still fit
+        h, gap = (ROW_H, ROW_GAP) if len(self.rows()) <= 5 else (37, 4)
+        return pygame.Rect(ROWS_RECT.x + 10, ROWS_RECT.y + 9 + i * (h + gap), ROWS_RECT.w - 20, h)
 
     def dial_rect(self, i: int) -> pygame.Rect:
         r = self.row_rect(i)
@@ -872,7 +879,9 @@ class WorkshopScene(Scene):
             s.blit(img, img.get_rect(topright=(r.right - 22, r.y + 16)))
         # the keycap sampler: a little plate with this board's caps
         th = d.theme
-        caps = [(th.alpha, "A"), (th.mod, "⇧"), (th.accent, "⏎"), (th.space or th.mod, "␣")]
+        blank = bool(prefs(self.app).get("kb_blank"))
+        caps = [(th.alpha, "" if blank else "A"), (th.mod, "" if blank else "⇧"),
+                (th.accent, "" if blank else "⏎"), (th.space or th.mod, "␣")]
         if th.esc:
             caps.insert(0, (th.mod, th.esc))
         plate = pygame.Rect(r.x + 22, r.y + 106, 70 * len(caps) + 22, 84)
