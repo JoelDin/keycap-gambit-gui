@@ -227,8 +227,8 @@ def _install_windows() -> list:
     base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
     icon = _copy_icon(os.path.join(base, APP_ID), "ico")
     prog, args = launcher()
-    env = dict(os.environ, KG_NAME=NAME, KG_TARGET=prog, KG_ARGS=subprocess.list2cmdline(args),
-               KG_ICON=icon, KG_DESC=COMMENT)
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}   # see portable_windows.py
+    env.update(KG_NAME=NAME, KG_TARGET=prog, KG_ARGS=subprocess.list2cmdline(args), KG_ICON=icon, KG_DESC=COMMENT)
     r = _quiet_run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                     "-Command", _PS], env=env)
     if r is None or r.returncode != 0:

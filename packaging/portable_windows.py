@@ -72,8 +72,13 @@ def run(cmd: list) -> None:
 
 def signer(path: str) -> str:
     ps = f"(Get-AuthenticodeSignature -LiteralPath '{path}') | ForEach-Object {{ $_.Status.ToString() + '|' + $_.SignerCertificate.Subject }}"
-    return subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
-                          check=True).stdout.strip()
+    # Windows PowerShell started from PowerShell 7 (the CI shell) inherits its PSModulePath and then
+    # cannot load its own Security module: start it with its default module path
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, env=env)
+    if r.returncode != 0:
+        sys.exit(f"Get-AuthenticodeSignature failed: {r.stderr.strip()}")
+    return r.stdout.strip()
 
 
 def main() -> None:
