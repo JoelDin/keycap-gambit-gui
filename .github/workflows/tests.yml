@@ -50,3 +50,6 @@ jobs:
         timeout-minutes: 8
       - name: Command line
         run: keycap-gambit-gui --version
+      - name: App shortcuts (install, start through them, upgrade, uninstall)
+        working-directory: ${{ runner.temp }}
+        run: python -u "${{ github.workspace }}/tools/shortcut_check.py"

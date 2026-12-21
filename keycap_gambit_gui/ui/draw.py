@@ -187,7 +187,8 @@ def keycap(surf, rect, face=C.CREAM, legend=None, legend_color=None, *, depth=C.
     pygame.draw.rect(surf, C.shade(skirt, 0.82), (face_r.x, face_r.bottom - 1, face_r.w, 3), 0, 2)
     rrect(surf, face, face_r, max(2, radius - 1))
     hl = C.shade(face, 1.22) if C.luma(face) < 0.75 else C.shade(face, 1.08)
-    pygame.draw.line(surf, hl, (face_r.x + 3, face_r.y + 2), (face_r.right - 4, face_r.y + 2), 2)
+    inset = max(3, radius // 2)                  # big round corners: keep the sheen on the cap
+    pygame.draw.line(surf, hl, (face_r.x + inset, face_r.y + 2), (face_r.right - max(4, inset), face_r.y + 2), 2)
     if border:
         rrect(surf, outline, body, radius, border)
     lc = legend_color or (C.INK if C.luma(face) > 0.55 else C.CREAM)

@@ -175,6 +175,27 @@ keycap-gambit-gui
 
 Update later with `pipx upgrade keycap-gambit-gui`.
 
+**As a normal app, with its icon.** After installing, run this once:
+
+```bash
+keycap-gambit-gui --install-shortcut
+```
+
+| System | What you get |
+|---|---|
+| **Windows** | Shortcuts on the desktop and in the Start menu (no console window; you can pin it to the taskbar) |
+| **macOS** | *Keycap Gambit* in `~/Applications` (Launchpad, Spotlight, the Dock) and an alias on the desktop |
+| **Linux** | An entry in your app menu (GNOME, KDE, rofi, wofi, fuzzel…); also on the desktop if yours shows icons |
+
+They stay up to date by themselves: after `pipx upgrade keycap-gambit-gui`, the next time the game
+starts it puts the new icon, name or launcher in place. Remove them with
+`keycap-gambit-gui --uninstall-shortcut` (before `pipx uninstall`).
+
+Installing Python on **Windows** for this: get it from [python.org](https://www.python.org/downloads/)
+(tick *Add python.exe to PATH*), then in a terminal `py -m pip install --user pipx` and
+`py -m pipx ensurepath`, and open a new terminal. This route has no antivirus warnings: it runs
+Python's own standard launcher, not a packaged `.exe`.
+
 It works on **Windows, macOS and Linux**. It uses OpenGL 3.3 for the shaders. On machines without
 a usable GPU (virtual machines, remote desktops, very old laptops) it notices on its own and switches
 to a software renderer that looks almost the same. You can force that with `--soft`,

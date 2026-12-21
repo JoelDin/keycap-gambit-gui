@@ -24,12 +24,20 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--unlock-all", action="store_true", help="unlock every keyboard")
     p.add_argument("--seed", type=int, help="fixed random seed for the run")
     p.add_argument("--version", action="version", version=f"keycap-gambit-gui {__version__}")
+    g2 = p.add_mutually_exclusive_group()
+    g2.add_argument("--install-shortcut", action="store_true",
+                    help="add Keycap Gambit to your app menu and desktop (pip / pipx installs)")
+    g2.add_argument("--uninstall-shortcut", action="store_true", help="remove those shortcuts")
     p.add_argument("--debug-scene", help=argparse.SUPPRESS)
     return p.parse_args(argv)
 
 
 def _platform_setup() -> None:
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
+    if sys.platform.startswith("linux"):       # the window's class / app id: matches the .desktop entry,
+        from .shortcut import APP_ID           # so docks and launchers show the game's own icon
+        for var in ("SDL_VIDEO_X11_WMCLASS", "SDL_VIDEO_WAYLAND_WMCLASS", "SDL_APP_ID"):
+            os.environ.setdefault(var, APP_ID)
     if sys.platform == "win32":
         try:                                   # crisp (not bitmap-stretched) window on HiDPI screens
             import ctypes
@@ -56,6 +64,9 @@ def main(argv=None) -> int:
             setattr(sys, name, open(os.devnull, "w"))
     _platform_setup()
     args = parse_args(argv)
+    if args.install_shortcut or args.uninstall_shortcut:
+        from . import shortcut
+        return shortcut.main("install" if args.install_shortcut else "uninstall")
     from .app import App
     app = App(args)
     return app.main_loop()

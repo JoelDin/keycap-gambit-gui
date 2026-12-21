@@ -151,6 +151,9 @@ class App:
         web.restore_save(data_path())
         self.save = Save()
         web.trace("save loaded")
+        if not headless and not web.WEB:          # after `pipx upgrade`: bring the app shortcuts up to date
+            from . import shortcut
+            web.spawn(shortcut.refresh_if_stale)
         if web.WEB:                                # in a web page: mirror every save to localStorage
             _write = self.save.write
 
