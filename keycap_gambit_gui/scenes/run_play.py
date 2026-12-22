@@ -429,6 +429,8 @@ class PlayScene(Scene):
                     audio.play("error", 0.45)
         if res == "space_bad" and self.app.save["error_sound"]:
             audio.play("error", 0.45)
+        if res in ("wrong", "space_bad") and s.sudden_death and not s.finished:
+            self.app.toast(t("play.slip", n=s.slips_left()), "bad")
         self._combo_feedback()
         if s.finished:
             self.end_hand(now)
@@ -551,8 +553,6 @@ class PlayScene(Scene):
         if s.finished:
             return None
         word, typed = s.words[s.idx], s.typed[s.idx]
-        if self.display.get("ghost") and typed:
-            return None
         if typed != word[:len(typed)]:
             return None if s.no_backspace else "Backspace"
         if len(typed) >= len(word):
@@ -964,7 +964,7 @@ class PlayScene(Scene):
         if s.no_backspace:
             badges.append(tg("run.nobs"))
         if s.sudden_death:
-            badges.append(tg("run.sudden"))
+            badges.append(tg("run.sudden", n=s.slips_left()))
         for b in badges:
             w = fonts.measure(b, 20, "ui")[0] + 18
             br = pygame.Rect(bx, y + 8, w, 28)
@@ -1029,7 +1029,7 @@ class PlayScene(Scene):
                 kind = "ok" if typed[j] == ch else "bad"
             else:
                 kind = "todo"
-                if hidden or (ghost and i == s.idx and typed):
+                if hidden or (ghost and i == s.idx and typed and j > len(typed)):
                     ch, kind = "·", "hidden"
             cells.append([ch, kind, j])
         if mirror:

@@ -212,7 +212,11 @@ class TestRunFlow(unittest.TestCase):
         app.run.hands_left = 1
         app.run.start_blind = lambda: None
         w = play.session.words[0]
-        text(app, w[0] + ("x" if w[1] != "x" else "q"), every=1)   # one slip ends the hand
+        bad = "x" if w[1] != "x" else "q"
+        text(app, w[0] + bad, every=1)
+        self.assertEqual(play.state, "typing")                     # one slip: two left
+        self.assertEqual(play.session.slips_left(), 2)
+        text(app, bad + bad, every=1)                              # the third slip ends the hand
         self.assertNotIn(play.state, ("ready", "typing"))
         key(app, "ENTER")
         self.assertTrue(until(app, lambda: play.state == "result"))
