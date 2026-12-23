@@ -39,11 +39,14 @@ beat eight bosses. Then go learn to type properly in the school, or just type fo
 
 <sub>All versions on the <a href="https://github.com/JoelDin/keycap-gambit-gui/releases">Releases page</a>. The first time, your system asks once because the game is not signed with a paid certificate: see <a href="#download">how to open it</a>.</sub>
 
-Or, if you have Python 3.9+, **in one line**:
+Or, if you have Python 3.9+ and [pipx](#with-python), from a terminal:
 
 ```bash
-pipx install git+https://github.com/JoelDin/keycap-gambit-gui && keycap-gambit-gui
+pipx install https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
+keycap-gambit-gui
 ```
+
+<sub>On Windows, <a href="#with-python">use this line</a>.</sub>
 
 | ♠ Play | ✎ Learn | ≋ Type freely | ⌨ My keyboard |
 |---|---|---|---|
@@ -161,21 +164,42 @@ Everything is inside: Python, the sounds, the fonts. Your progress is shared wit
 
 ### With Python
 
-You need **Python 3.9 or newer**. With [pipx](https://pipx.pypa.io):
+You need **Python 3.9 or newer**. With [pipx](https://pipx.pypa.io), on macOS and Linux:
 
 ```bash
-pipx install git+https://github.com/JoelDin/keycap-gambit-gui
+pipx install https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
 keycap-gambit-gui
 ```
+
+On **Windows**, use this line to install instead. It runs the game on Python 3.14, and downloads it if you
+don't have it, because one of the libraries is not ready for Python 3.15 on Windows yet:
+
+```powershell
+pipx install --python 3.14 --fetch-python missing https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
+keycap-gambit-gui
+```
+
+<details>
+<summary><b>I don't have pipx yet</b></summary>
+
+| System | Commands |
+|---|---|
+| Windows | Install [Python](https://www.python.org/downloads/), then `py -m pip install --user pipx` and `py -m pipx ensurepath`, and open a new terminal |
+| macOS | `brew install pipx` and `pipx ensurepath`, and open a new terminal |
+| Fedora | `sudo dnf install pipx` |
+| Debian, Ubuntu | `sudo apt install pipx` and `pipx ensurepath`, and open a new terminal |
+
+</details>
 
 Or with pip in a virtual environment:
 
 ```bash
-python -m pip install git+https://github.com/JoelDin/keycap-gambit-gui
+python -m pip install https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
 keycap-gambit-gui
 ```
 
-Update later with `pipx upgrade keycap-gambit-gui`.
+With pipx, update later with `pipx upgrade keycap-gambit-gui`. With pip, run the install line again with
+`--upgrade`.
 
 **As a normal app, with its icon.** After installing, run this once:
 
@@ -194,8 +218,7 @@ starts it puts the new icon, name or launcher in place. Remove them with
 `keycap-gambit-gui --uninstall-shortcut` (before `pipx uninstall`).
 
 Installing Python on **Windows** for this: get it from [python.org](https://www.python.org/downloads/)
-(tick *Add python.exe to PATH*), then in a terminal `py -m pip install --user pipx` and
-`py -m pipx ensurepath`, and open a new terminal. This route has no antivirus warnings: it runs
+(tick *Add python.exe to PATH*) and then install pipx as above. This route has no antivirus warnings: it runs
 Python's own standard launcher, not a packaged `.exe`.
 
 It works on **Windows, macOS and Linux**. It uses OpenGL 3.3 for the shaders. On machines without

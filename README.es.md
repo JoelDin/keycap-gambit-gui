@@ -39,11 +39,14 @@ absurdos y vence a ocho jefes. Luego aprende a escribir bien en la escuela, o es
 
 <sub>Todas las versiones en la <a href="https://github.com/JoelDin/keycap-gambit-gui/releases">página de Releases</a>. La primera vez el sistema pregunta una vez, porque el juego no está firmado con un certificado de pago: mira <a href="#descarga">cómo abrirlo</a>.</sub>
 
-O, si tienes Python 3.9+, **en una línea**:
+O, si tienes Python 3.9+ y [pipx](#con-python), desde una terminal:
 
 ```bash
-pipx install git+https://github.com/JoelDin/keycap-gambit-gui && keycap-gambit-gui
+pipx install https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
+keycap-gambit-gui
 ```
+
+<sub>En Windows, <a href="#con-python">usa esta línea</a>.</sub>
 
 | ♠ Jugar | ✎ Aprender | ≋ Escribir sin parar | ⌨ Mi teclado |
 |---|---|---|---|
@@ -162,21 +165,42 @@ Va todo dentro: Python, los sonidos y las fuentes. Tu progreso se comparte con l
 
 ### Con Python
 
-Necesitas **Python 3.9 o superior**. Con [pipx](https://pipx.pypa.io):
+Necesitas **Python 3.9 o superior**. Con [pipx](https://pipx.pypa.io), en macOS y Linux:
 
 ```bash
-pipx install git+https://github.com/JoelDin/keycap-gambit-gui
+pipx install https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
 keycap-gambit-gui
 ```
+
+En **Windows**, instálalo con esta otra línea. Usa Python 3.14 para el juego, y lo descarga si no lo tienes,
+porque una de las librerías todavía no está lista para Python 3.15 en Windows:
+
+```powershell
+pipx install --python 3.14 --fetch-python missing https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
+keycap-gambit-gui
+```
+
+<details>
+<summary><b>Todavía no tengo pipx</b></summary>
+
+| Sistema | Comandos |
+|---|---|
+| Windows | Instala [Python](https://www.python.org/downloads/), luego `py -m pip install --user pipx` y `py -m pipx ensurepath`, y abre otra terminal |
+| macOS | `brew install pipx` y `pipx ensurepath`, y abre otra terminal |
+| Fedora | `sudo dnf install pipx` |
+| Debian, Ubuntu | `sudo apt install pipx` y `pipx ensurepath`, y abre otra terminal |
+
+</details>
 
 O con pip en un entorno virtual:
 
 ```bash
-python -m pip install git+https://github.com/JoelDin/keycap-gambit-gui
+python -m pip install https://github.com/JoelDin/keycap-gambit-gui/archive/refs/heads/main.zip
 keycap-gambit-gui
 ```
 
-Para actualizar: `pipx upgrade keycap-gambit-gui`.
+Con pipx, se actualiza con `pipx upgrade keycap-gambit-gui`. Con pip, repite la línea de instalación
+añadiendo `--upgrade`.
 
 **Como una aplicación normal, con su icono.** Después de instalarlo, ejecuta esto una vez:
 
@@ -195,8 +219,7 @@ juego pone el icono, el nombre o el lanzador nuevos. Para quitarlos:
 `keycap-gambit-gui --uninstall-shortcut` (antes de `pipx uninstall`).
 
 Para instalar Python en **Windows**: descárgalo de [python.org](https://www.python.org/downloads/)
-(marca *Add python.exe to PATH*), luego en una terminal `py -m pip install --user pipx` y
-`py -m pipx ensurepath`, y abre una terminal nueva. Por esta vía el antivirus no avisa: se usa el
+(marca *Add python.exe to PATH*) y luego instala pipx como se explica arriba. Por esta vía el antivirus no avisa: se usa el
 lanzador estándar de Python, no un `.exe` empaquetado.
 
 Funciona en **Windows, macOS y Linux**. Usa OpenGL 3.3 para los shaders. En equipos sin una GPU
