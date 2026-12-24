@@ -468,14 +468,18 @@ class TestRound2(unittest.TestCase):
         self.assertLess(b.y, 0)
         self.assertGreaterEqual(b.height * 480 / C.W, 360)
         app.goto(MenuScene(app), "keys")
-        while app.transition.phase == "cover":
-            app.step(1 / 60)
-        app.step(1 / 60)                                     # the first reveal frame: fully covered
-        self.assertIsNotNone(app.cover)
+        app.step(1 / 60)
+        self.assertIsNotNone(app.cover)                      # drawn on the full-window layer
         self.assertEqual(app.cover.get_size(), b.size)
-        for corner in ((0, 0), (b.width - 1, 0), (0, b.height - 1), (b.width - 1, b.height - 1)):
-            self.assertEqual(app.cover.get_at(corner).a, 255, corner)
         app.close()
+        from keycap_gambit_gui.ui.transitions import KeyWipe
+        for seed in range(5):
+            tr = KeyWipe(seed=seed, bounds=b)
+            tr.phase, tr.t = "reveal", 0.0                   # the swap: the window is fully covered
+            surf = pygame.Surface(b.size, pygame.SRCALPHA)
+            tr.draw(surf, (-b.x, -b.y))
+            for corner in ((0, 0), (b.width - 1, 0), (0, b.height - 1), (b.width - 1, b.height - 1)):
+                self.assertEqual(surf.get_at(corner).a, 255, (seed, corner))
 
     def test_slow_gl_falls_back(self):
         old = os.environ.get("KG_GL_MAX_MS")

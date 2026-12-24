@@ -9,4 +9,4 @@ from . import compat as _compat
 
 _compat.ensure_curses()
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"

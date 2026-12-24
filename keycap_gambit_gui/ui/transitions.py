@@ -82,12 +82,13 @@ class KeyWipe(Transition):
         ox = origin[0] if origin else rng.choice((b.left, b.right))
         faces = [C.PLUM, C.PLUM, C.LACQUER, C.PLUM, C.LACQUER, C.SMOKE]
         self.caps = []
+        row_step = 0.108 / max(9, self.rows - 1)      # extra rows (a tall window) keep the same timing
         for r in range(r0, r1):
             for c in range(c0, c1):
                 x = c * CAP
                 y = gy + r * CAP
                 dist = abs((x + CAP / 2) - ox) / b.width
-                delay = dist * 0.24 + (r1 - 1 - r) * 0.012 + rng.uniform(0, 0.04)
+                delay = dist * 0.24 + (r1 - 1 - r) * row_step + rng.uniform(0, 0.04)
                 face = C.BRASS if rng.random() < 0.06 else rng.choice(faces)
                 legend = rng.choice(LEGENDS)
                 spin = rng.uniform(-40, 40)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "keycap-gambit-gui"
-version = "0.3.1"
+version = "0.3.2"
 description = "Keycap Gambit with a window: a typing roguelike with shaders, a typing school and a keyboard workshop"
 readme = "README.md"
 license = "MIT"
