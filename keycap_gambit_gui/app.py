@@ -23,6 +23,7 @@ Global keys handled here: F11 / Alt+Enter toggle fullscreen.
 from __future__ import annotations
 
 import locale
+import math
 import os
 import sys
 import time
@@ -233,6 +234,7 @@ class App:
             web.trace("text input on")
         self.renderer.set_quality(gui["fx_quality"])
         self.canvas = pygame.Surface(C.SIZE, pygame.SRCALPHA)
+        self.cover = None              # transition layer over the whole window (when it has margins)
         self.draws_direct = False
         web.trace("renderer ready")
 
@@ -330,13 +332,30 @@ class App:
         if self.transition is not None and self.transition.covering:
             self._pending = scene          # still covering: just change where we're going
             return
-        self.transition = transitions.make(transition, origin)
+        self.transition = transitions.make(transition, origin, self.window_bounds())
         if self.transition is None:
             self._swap(scene)
             return
         self._pending = scene
         if self.transition.kind == "keys":
             self.audio.play("discard", 0.7)
+
+    def window_bounds(self) -> pygame.Rect:
+        """The whole window in canvas coordinates: the canvas itself, plus the margins a window
+        that is not 16:9 leaves around it (a 16:10 screen, a maximised window)."""
+        full = pygame.Rect(0, 0, C.W, C.H)
+        if sys.platform == "emscripten":         # a web page: the canvas is the whole page
+            return full
+        try:
+            cr, (w, h) = self.renderer.canvas, self.renderer.size
+        except Exception:
+            return full
+        s = cr.width / C.W
+        if s <= 0:
+            return full
+        left, top = math.ceil(cr.x / s), math.ceil(cr.y / s)
+        right, bottom = math.ceil((w - cr.right) / s), math.ceil((h - cr.bottom) / s)
+        return pygame.Rect(-left, -top, C.W + left + right, C.H + top + bottom)
 
     def _swap(self, scene) -> None:
         for o in reversed(self.overlays):
@@ -719,8 +738,19 @@ class App:
             self.scene.draw(surf)
         for o in self.overlays[first:]:
             o.draw(surf)
+        cover = None
         if self.transition is not None:
-            self.transition.draw(surf)
+            b = self.transition.bounds
+            if b.size == C.SIZE or self.draws_direct:
+                self.transition.draw(surf)
+            else:                                    # the window has margins: cover them too
+                if self.cover is None or self.cover.get_size() != b.size:
+                    self.cover = pygame.Surface(b.size, pygame.SRCALPHA)
+                self.cover.fill((0, 0, 0, 0))
+                self.transition.draw(self.cover, (-b.x, -b.y))
+                cover = (self.cover, b)
+        elif self.cover is not None:
+            self.cover = None
         self._draw_toasts(surf)
         t2 = time.perf_counter()
         fr = self.frame
@@ -738,9 +768,9 @@ class App:
         watching = self.renderer.kind == "gl" and not self.headless and self._watch["left"] > 0
         try:
             if self.renderer.kind == "soft":
-                self.renderer.present(surf, fr, dt=dt)
+                self.renderer.present(surf, fr, dt=dt, cover=cover)
             else:
-                self.renderer.present(surf, fr, sync=watching)
+                self.renderer.present(surf, fr, sync=watching, cover=cover)
         except Exception as e:                       # a driver hiccup mid-game: go software
             if self.renderer.kind == "soft":
                 raise

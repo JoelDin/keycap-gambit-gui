@@ -61,6 +61,7 @@ class GLRenderer:
         self.ui_tex = ctx.texture(C.SIZE, 4)
         self.ui_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.ui_tex.repeat_x = self.ui_tex.repeat_y = False
+        self.cover_tex = None          # full-window transition layer, made when first needed
         self.paper = ctx.texture((256, 256), 4, make_paper().tobytes())
         self.paper.filter = (moderngl.LINEAR, moderngl.LINEAR)
         self.paper.repeat_x = self.paper.repeat_y = True
@@ -148,9 +149,24 @@ class GLRenderer:
             ui = ui.convert_alpha() if pygame.display.get_surface() else ui.convert(32, pygame.SRCALPHA)
         self.ui_tex.write(ui.get_view("1"))
 
-    def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, sync: bool = False) -> None:
+    def _upload_cover(self, surf: pygame.Surface) -> None:
+        size = surf.get_size()
+        if self.cover_tex is None or self.cover_tex.size != size:
+            if self.cover_tex is not None:
+                self.cover_tex.release()
+            self.cover_tex = self.ctx.texture(size, 4)
+            self.cover_tex.filter = (self.mgl.LINEAR, self.mgl.LINEAR)
+            self.cover_tex.repeat_x = self.cover_tex.repeat_y = False
+        if surf.get_bitsize() != 32 or surf.get_pitch() != size[0] * 4 or surface_is_bgra(surf) != self._bgra:
+            surf = surf.convert_alpha() if pygame.display.get_surface() else surf.convert(32, pygame.SRCALPHA)
+        self.cover_tex.write(surf.get_view("1"))
+
+    def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, sync: bool = False,
+                cover=None) -> None:
         """Compose and show a frame. ``sync`` waits for the GPU before the flip and stores
-        the time in ``last_ms`` (vsync waits excluded): used by the App's slow-GPU watchdog."""
+        the time in ``last_ms`` (vsync waits excluded): used by the App's slow-GPU watchdog.
+        ``cover``: optional (surface, bounds) composed over everything, ``bounds`` being its place
+        in canvas coordinates (a transition reaching past the canvas into the window margins)."""
         t0 = time.perf_counter()
         ctx = self.ctx
         w, h = self.size
@@ -189,6 +205,16 @@ class GLRenderer:
         self._set(p, "u_energy", float(frame.energy))
         self._set(p, "u_dot", max(3.0, 4.2 * max(1.0, scale)))
         self._set(p, "u_low", 1 if self.quality == "low" else 0)
+        if cover is not None:
+            csurf, b = cover
+            self._upload_cover(csurf)
+            self.cover_tex.use(3)
+            self._set(p, "u_cover", 3)
+            self._set(p, "u_has_cover", 1)
+            self._set(p, "u_cover_rect", (cr.x + (b.x + sx) * scale, cr.y + (b.y + sy) * scale,
+                                          b.width * scale, b.height * scale))
+        else:
+            self._set(p, "u_has_cover", 0)
         self.vao_comp.render(self.mgl.TRIANGLE_STRIP)
         # 3. post
         if self.headless:

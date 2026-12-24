@@ -88,6 +88,9 @@ uniform float u_time;
 uniform float u_energy;
 uniform float u_dot;         // halftone cell size (px)
 uniform int u_low;           // cheap mode: one field tap, no veins
+uniform sampler2D u_cover;   // transition layer over the whole window (margins included)
+uniform int u_has_cover;
+uniform vec4 u_cover_rect;   // its placement in window px: x, y (from top), w, h
 in vec2 v_uv;
 out vec4 f_color;
 
@@ -171,6 +174,14 @@ void main() {
     if (local.x >= 0.0 && local.y >= 0.0 && local.x < 1.0 && local.y < 1.0) {
         vec4 ui = sample_ui(local);
         col = col * (1.0 - ui.a) + ui.rgb;
+    }
+    if (u_has_cover == 1) {
+        vec2 lc = (tl - u_cover_rect.xy) / u_cover_rect.zw;
+        if (lc.x >= 0.0 && lc.y >= 0.0 && lc.x < 1.0 && lc.y < 1.0) {
+            vec4 cv = texture(u_cover, lc);
+            if (u_bgra == 1) cv = cv.bgra;
+            col = mix(col, cv.rgb, cv.a);
+        }
     }
     f_color = vec4(col, 1.0);
 }

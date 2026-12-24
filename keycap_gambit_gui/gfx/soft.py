@@ -33,6 +33,7 @@ class SoftRenderer:
         self._grid = None
         self._scaled_key = None
         self._scaled = None
+        self._cover_scaled = None
         self._half = None
         self.last_ms = 0.0
         # In a web page (WebAssembly, no SIMD) every full-screen alpha blend costs ~8 ms. There the
@@ -145,7 +146,9 @@ class SoftRenderer:
         return screen
 
     def present(self, ui: pygame.Surface, frame: Frame, flip: bool = True, dt: float = 1 / 60,
-                sync: bool = False) -> None:
+                sync: bool = False, cover=None) -> None:
+        """``cover``: optional (surface, bounds) drawn over everything, ``bounds`` being the
+        surface's place in canvas coordinates (a transition reaching past the canvas)."""
         screen = self.target if self.headless else pygame.display.get_surface()
         if screen is None:
             return
@@ -170,6 +173,15 @@ class SoftRenderer:
             else:
                 pygame.transform.smoothscale(ui, cr.size, self._scaled)
             screen.blit(self._scaled, pos)
+        if cover is not None:
+            surf, b = cover
+            size = (max(1, round(b.width * scale)), max(1, round(b.height * scale)))
+            if size != surf.get_size():
+                if self._cover_scaled is None or self._cover_scaled.get_size() != size:
+                    self._cover_scaled = pygame.Surface(size, pygame.SRCALPHA)
+                pygame.transform.smoothscale(surf, size, self._cover_scaled)
+                surf = self._cover_scaled
+            screen.blit(surf, (pos[0] + round(b.x * scale), pos[1] + round(b.y * scale)))
         if frame.vignette > 0:
             screen.blit(self._vig, (0, 0))
         if frame.flash > 0.01:

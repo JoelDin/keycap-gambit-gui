@@ -459,6 +459,24 @@ class TestRound2(unittest.TestCase):
         tr.draw(surf)
         self.assertEqual(surf.get_bounding_rect().h, 0)
 
+    def test_transition_covers_window_margins(self):
+        from keycap_gambit_gui.app import App
+        from keycap_gambit_gui.scenes.menu import MenuScene
+        app = App(make_args(soft=True), headless=True, size=(480, 360), prefer="soft")   # 4:3: bars
+        b = app.window_bounds()
+        self.assertEqual((b.x, b.width), (0, C.W))
+        self.assertLess(b.y, 0)
+        self.assertGreaterEqual(b.height * 480 / C.W, 360)
+        app.goto(MenuScene(app), "keys")
+        while app.transition.phase == "cover":
+            app.step(1 / 60)
+        app.step(1 / 60)                                     # the first reveal frame: fully covered
+        self.assertIsNotNone(app.cover)
+        self.assertEqual(app.cover.get_size(), b.size)
+        for corner in ((0, 0), (b.width - 1, 0), (0, b.height - 1), (b.width - 1, b.height - 1)):
+            self.assertEqual(app.cover.get_at(corner).a, 255, corner)
+        app.close()
+
     def test_slow_gl_falls_back(self):
         old = os.environ.get("KG_GL_MAX_MS")
         os.environ["KG_GL_MAX_MS"] = "0.001"
